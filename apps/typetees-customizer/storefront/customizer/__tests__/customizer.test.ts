@@ -104,7 +104,7 @@ describe("storefront customizer", () => {
     expect(submitted).toHaveLength(1);
     expect(submitted[0].get("properties[_design_id]")).toBe("cdesign00000000001");
     expect(submitted[0].get("properties[Design]")).toBe("Front: “Your text”");
-    expect(JSON.parse(localStorage.getItem("typetees:design:42")!)).toEqual({ id: "cdesign00000000001", token: "tok" });
+    expect(JSON.parse(localStorage.getItem("typetees:design:42")!)).toEqual({ id: "cdesign00000000001", token: "tok", carted: true });
 
     // A second add to cart without changes doesn't save again.
     form.requestSubmit();
@@ -128,8 +128,9 @@ describe("storefront customizer", () => {
     form.requestSubmit();
     await flush();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    // The first version is in the cart, so the edit is saved as a new design.
     const second = JSON.parse((fetchMock.mock.calls[1] as unknown as FetchCall)[1].body as string);
-    expect(second).toMatchObject({ designId: "cdesign00000000001", token: "tok" });
+    expect(second.designId).toBeUndefined();
     expect(submitted.at(-1)!.get("properties[Design]")).toBe("v2");
   });
 
@@ -271,5 +272,42 @@ describe("storefront customizer", () => {
     await flush();
     expect(submitted).toHaveLength(1);
     expect(submitted[0].get("properties[_design_id]")).toBe("cdesign00000000002");
+  });
+
+  it("never changes a design that's already in the cart: editing after add to cart saves a new one", async () => {
+    let n = 0;
+    const fetchMock = vi.fn(() => {
+      n++;
+      return ok({ designId: `cdesign0000000000${n}`, token: `tok${n}`, summary: `v${n}`, properties: {} }, 201);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { form, submitted, q } = mount();
+    buttonByText("Add text").click();
+    form.requestSubmit();
+    await flush();
+    expect(submitted[0].get("properties[_design_id]")).toBe("cdesign00000000001");
+
+    const ta = q<HTMLTextAreaElement>(".tt-props textarea");
+    ta.value = "Changed";
+    ta.dispatchEvent(new Event("input"));
+    form.requestSubmit();
+    await flush();
+    const second = JSON.parse((fetchMock.mock.calls[1] as unknown as FetchCall)[1].body as string);
+    expect(second.designId).toBeUndefined();
+    expect(second.token).toBeUndefined();
+    expect(submitted[1].get("properties[_design_id]")).toBe("cdesign00000000002");
+
+    // v2 is in the cart too: the next edit forks again, and later edits update that fork.
+    ta.value = "Changed again";
+    ta.dispatchEvent(new Event("input"));
+    buttonByText("Save design").click();
+    await flush();
+    ta.value = "Changed a third time";
+    ta.dispatchEvent(new Event("input"));
+    buttonByText("Save design").click();
+    await flush();
+    const bodies = fetchMock.mock.calls.map((c) => JSON.parse((c as unknown as FetchCall)[1].body as string));
+    expect(bodies[2].designId).toBeUndefined();
+    expect(bodies[3].designId).toBe("cdesign00000000003");
   });
 });

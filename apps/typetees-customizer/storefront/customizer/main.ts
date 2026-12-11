@@ -72,6 +72,9 @@ export class Customizer {
   private selectedId: string | null = null;
   private uploads = new Map<string, Upload>();
   private designId: string | null = null;
+  // True once this design id may be on a cart line. Editing it after that saves
+  // a new design, so the line keeps printing exactly what was added.
+  private carted = false;
   private token: string | null = null;
   private savedSnapshot = "";
   private busy = false;
@@ -712,14 +715,15 @@ export class Customizer {
 
   private remember() {
     try {
-      if (this.designId && this.token) localStorage.setItem(this.storageKey(), JSON.stringify({ id: this.designId, token: this.token }));
+      if (this.designId && this.token)
+        localStorage.setItem(this.storageKey(), JSON.stringify({ id: this.designId, token: this.token, carted: this.carted }));
     } catch {
       // storage may be unavailable (private mode)
     }
   }
 
   private async resume() {
-    let saved: { id: string; token: string } | null = null;
+    let saved: { id: string; token: string; carted?: boolean } | null = null;
     try {
       saved = JSON.parse(localStorage.getItem(this.storageKey()) ?? "null");
     } catch {
@@ -734,6 +738,8 @@ export class Customizer {
         return;
       }
       this.applyDesign(design);
+      this.carted = saved.carted !== false;
+      this.remember();
       this.setStatus(this.t("restored", "We restored your last design."));
     } catch {
       try {
@@ -752,6 +758,7 @@ export class Customizer {
     this.doc = { version: 1, areas };
     this.designId = design.id;
     this.token = design.token;
+    this.carted = true; // a design opened from the server may already be in a cart
     this.selectedId = null;
     this.savedSnapshot = JSON.stringify(this.doc);
     this.setCartProperties(design.summary, design.id);
@@ -824,7 +831,9 @@ export class Customizer {
     try {
       let res;
       try {
-        res = await this.api.save({ productId: this.opts.productId, variantId: this.variantId, design: doc, designId: this.designId, token: this.token });
+        res = this.carted
+          ? await this.api.save({ productId: this.opts.productId, variantId: this.variantId, design: doc })
+          : await this.api.save({ productId: this.opts.productId, variantId: this.variantId, design: doc, designId: this.designId, token: this.token });
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) {
           // The previous design was ordered; save this as a new one.
@@ -833,6 +842,7 @@ export class Customizer {
       }
       this.designId = res.designId;
       this.token = res.token;
+      this.carted = false;
       this.savedSnapshot = JSON.stringify(this.doc);
       this.setCartProperties(res.summary, res.designId);
       this.remember();
@@ -844,6 +854,11 @@ export class Customizer {
       this.showError(Object.keys(e.errors ?? {}).length ? Object.values(e.errors) : e.message);
       return false;
     }
+  }
+
+  private markCarted() {
+    this.carted = true;
+    this.remember();
   }
 
   private setCartProperties(summary: string, id: string) {
@@ -882,7 +897,10 @@ export class Customizer {
           this.hiddenId.disabled = true;
           return;
         }
-        if (!this.dirty && this.designId && !empty) return; // saved design, properties set
+        if (!this.dirty && this.designId && !empty) {
+          this.markCarted(); // saved design, properties set
+          return;
+        }
         e.preventDefault();
         e.stopImmediatePropagation();
         if (this.busy) return;
@@ -893,6 +911,7 @@ export class Customizer {
             return;
           }
           this.resubmitting = true;
+          this.markCarted();
           if (typeof form.requestSubmit === "function") form.requestSubmit(submitter && (submitter as HTMLButtonElement).form === form ? (submitter as HTMLButtonElement) : undefined);
           else form.submit();
         });
