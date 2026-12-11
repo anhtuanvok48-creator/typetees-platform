@@ -1,7 +1,6 @@
 // Railway infrastructure for the Typetees customizer app (production).
 //
-// NOT APPLIED. Nothing here exists in Railway yet. Applying it creates billable
-// resources and needs Ryan's approval. See docs/DEPLOYMENT.md.
+// Applied to Railway project "typetees" (production environment). See docs/DEPLOYMENT.md.
 //
 //   railway login && railway link          # link this repo to the Railway project
 //   railway config plan                    # read-only: shows what would change
@@ -17,7 +16,7 @@ export default defineRailway(() => {
   const db = postgres("postgres");
 
   // TODO(before plan): replace with the GitHub repository Railway deploys from.
-  const source = github("OWNER/typetees-platform", { branch: "main", rootDirectory: APP });
+  const source = github("anhtuanvok48-creator/typetees-platform", { branch: "main", rootDirectory: APP });
   const build = {
     builder: "DOCKERFILE" as const,
     // Verify with `railway config plan` whether this is relative to the repo
@@ -56,8 +55,8 @@ export default defineRailway(() => {
     healthcheck: "/healthz",
     healthcheckTimeout: 60,
     replicas: 1,
-    // Production domain (DNS CNAME to Railway, set up at step 3).
-    domains: ["app.typetees.com"],
+    // Custom domain app.typetees.com is added with `railway domain` (IaC can't
+    // register custom domains); its DNS CNAME lives in the Shopify domain settings.
     env: { ...common, WORKER_ENABLED: "false" },
   });
 
