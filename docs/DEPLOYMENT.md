@@ -2,6 +2,13 @@
 
 Status (2026-12-11): **R2 set up and verified; everything else prepared, not provisioned.**
 
+**Production Shopify app (step 2, created 2026-12-11):** app id/client id
+`75351a3b009c364bead50e8379144313` in organization "My Store 6" (same as the dev
+app), no version released, no distribution selected, not installed anywhere.
+Display name was created as "Typtees Customizer" (typo); `name` in
+`shopify.app.production.toml` corrects it on the first config release.
+Production domain: `app.typetees.com`.
+
 **Cloudflare R2 (step 1, approved and done 2026-12-11):** private bucket
 `typetees-production-files` and a bucket-scoped API token, created by Ryan. The
 keys are in Ryan's macOS Keychain (service `typetees-r2-production`, entered via

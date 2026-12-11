@@ -56,8 +56,8 @@ export default defineRailway(() => {
     healthcheck: "/healthz",
     healthcheckTimeout: 60,
     replicas: 1,
-    // A custom domain (e.g. app.typetees.com) can be added here once chosen;
-    // until then Railway's generated *.up.railway.app domain is used.
+    // Production domain (DNS CNAME to Railway, set up at step 3).
+    domains: ["app.typetees.com"],
     env: { ...common, WORKER_ENABLED: "false" },
   });
 

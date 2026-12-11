@@ -5,15 +5,15 @@
 # Before the first deploy (needs Ryan's approval, see docs/DEPLOYMENT.md):
 #   1. Create the production app in the Shopify Dev Dashboard and put its
 #      Client ID below.
-#   2. Replace every typetees-production.invalid with the Railway web URL
+#   2. Replace every app.typetees.com with the Railway web URL
 #      (or the custom domain). .invalid can never resolve, so nothing can go
 #      live by accident.
 #   3. shopify app deploy --config production
 #
 # Every other section must stay identical to shopify.app.toml; a test checks this.
 
-client_id = "REPLACE_WITH_PRODUCTION_CLIENT_ID"
-application_url = "https://typetees-production.invalid"
+client_id = "75351a3b009c364bead50e8379144313"
+application_url = "https://app.typetees.com"
 embedded = true
 name = "Typetees Customizer"
 
@@ -71,9 +71,9 @@ subpath = "typetees"
 
 [auth]
 redirect_urls = [
-  "https://typetees-production.invalid/auth/callback",
-  "https://typetees-production.invalid/auth/shopify/callback",
-  "https://typetees-production.invalid/api/auth/callback",
+  "https://app.typetees.com/auth/callback",
+  "https://app.typetees.com/auth/shopify/callback",
+  "https://app.typetees.com/api/auth/callback",
 ]
 
 [build]
