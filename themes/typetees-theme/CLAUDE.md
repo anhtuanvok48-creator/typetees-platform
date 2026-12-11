@@ -1,0 +1,1 @@
+/Users/ryan/Documents/TYPETEES_PLATFORM/themes/typetees-theme/AGENTS.md
