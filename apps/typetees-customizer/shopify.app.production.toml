@@ -77,6 +77,5 @@ redirect_urls = [
 ]
 
 [build]
-include_config_on_deploy = true
 # Never rewrite production URLs from `shopify app dev`.
 automatically_update_urls_on_dev = false
