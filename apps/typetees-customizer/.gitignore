@@ -36,3 +36,7 @@ database.sqlite
 
 # Local development Postgres (npm run db:dev)
 /.data/
+
+# Local copy of the production app config for dev-store testing
+shopify.app.prodtest.toml
+/storage-prodtest/
