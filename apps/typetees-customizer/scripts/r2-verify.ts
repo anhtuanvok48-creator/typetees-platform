@@ -48,7 +48,7 @@ function loadSettings() {
 
 // Never let a key reach the output, even inside an error message.
 const redact = (text: string) =>
-  [process.env.S3_SECRET_ACCESS_KEY, process.env.S3_ACCESS_KEY_ID].reduce(
+  [process.env.S3_SECRET_ACCESS_KEY, process.env.S3_ACCESS_KEY_ID].reduce<string>(
     (out, secret) => (secret ? out.split(secret).join("[redacted]") : out),
     text,
   );
