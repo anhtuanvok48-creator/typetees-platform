@@ -25,7 +25,7 @@ description = "Customer designs on this order and their generated print files"
 access.admin = "merchant_read"
 
 [webhooks]
-api_version = "2027-01"
+api_version = "2026-07"
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/app/uninstalled"
@@ -42,6 +42,10 @@ api_version = "2027-01"
   [[webhooks.subscriptions]]
   uri = "/webhooks/orders/cancelled"
   topics = [ "orders/cancelled" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/refunds/create"
+  topics = [ "refunds/create" ]
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/compliance"

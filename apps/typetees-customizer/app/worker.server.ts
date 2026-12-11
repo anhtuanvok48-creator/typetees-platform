@@ -3,10 +3,13 @@
 
 import db from "./db.server";
 import { claimNext, completeJob, enqueue, failJob } from "./models/jobs.server";
-import { deleteOrphanUploads } from "./models/files.server";
+import { deleteOrphanUploads, deleteStaleDrafts } from "./models/files.server";
 import { renderDesignJob } from "./services/render-job.server";
 import { syncOrderMetafield } from "./services/order-metafield.server";
 import { log } from "./services/logger.server";
+
+/** Drafts (designs never ordered) are deleted after this many days without changes. */
+export const DRAFT_RETENTION_DAYS = Number(process.env.DRAFT_RETENTION_DAYS || 90);
 
 type Handler = (shop: string, payload: Record<string, unknown>) => Promise<void>;
 
@@ -23,6 +26,8 @@ export const handlers: Record<string, Handler> = {
   async cleanup_uploads() {
     const removed = await deleteOrphanUploads(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
     if (removed) log.info("cleanup.orphan_uploads", { removed });
+    const drafts = await deleteStaleDrafts(new Date(Date.now() - DRAFT_RETENTION_DAYS * 24 * 60 * 60 * 1000));
+    if (drafts) log.info("cleanup.stale_drafts", { removed: drafts });
   },
 };
 
@@ -51,7 +56,7 @@ declare global {
   var typeteesWorker: { timer: NodeJS.Timeout; cleanup: NodeJS.Timeout } | undefined;
 }
 
-export function startWorker(intervalMs = 2000) {
+export function startWorker(intervalMs = 2000, opts: { keepAlive?: boolean } = {}) {
   if (globalThis.typeteesWorker || process.env.WORKER_ENABLED === "false" || process.env.NODE_ENV === "test") return;
   let busy = false;
   const timer = setInterval(async () => {
@@ -70,8 +75,11 @@ export function startWorker(intervalMs = 2000) {
       log.error("worker.cleanup_enqueue_failed", { err }),
     );
   }, 60 * 60 * 1000);
-  timer.unref();
-  cleanup.unref();
+  if (!opts.keepAlive) {
+    // Inside the web server the timers mustn't keep the process alive on shutdown.
+    timer.unref();
+    cleanup.unref();
+  }
   globalThis.typeteesWorker = { timer, cleanup };
   log.info("worker.started", { intervalMs });
 }

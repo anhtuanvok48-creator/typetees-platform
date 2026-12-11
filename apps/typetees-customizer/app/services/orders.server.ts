@@ -57,7 +57,8 @@ export async function processOrderCreated(shop: string, order: OrderPayload) {
     if (productGid && result.design.productId !== productGid) {
       log.warn("order.design_product_mismatch", { shop, orderId, designId, productGid, designProduct: result.design.productId });
     }
-    await enqueue("render_design", shop, { designId }, { dedupeKey: `render:${designId}` });
+    if (result.copied) log.info("order.design_copied", { shop, orderId, from: designId, to: result.design.id });
+    await enqueue("render_design", shop, { designId: result.design.id }, { dedupeKey: `render:${result.design.id}` });
     linked++;
   }
   if (linked || skipped) log.info("order.processed", { shop, orderId, linked, skipped });
@@ -70,4 +71,41 @@ export async function processOrderCancelled(shop: string, order: OrderPayload) {
   const designs = await db.design.findMany({ where: { shop, orderId }, select: { id: true } });
   for (const d of designs) await setDesignStatus(shop, d.id, "cancelled");
   return designs.length;
+}
+
+interface RefundPayload {
+  order_id?: number | string;
+  refund_line_items?: {
+    quantity?: number;
+    line_item_id?: number | string;
+    line_item?: { id?: number | string; admin_graphql_api_id?: string; quantity?: number; current_quantity?: number };
+  }[];
+}
+
+/**
+ * A refund that takes a customized line to zero means it won't ship: move its
+ * design out of the print queue. Partial refunds leave the design to print and
+ * are logged, since the remaining quantity still has to be made.
+ */
+export async function processRefundCreated(shop: string, refund: RefundPayload) {
+  if (!refund.order_id) return 0;
+  const orderId = `gid://shopify/Order/${refund.order_id}`;
+  let cancelled = 0;
+  for (const r of refund.refund_line_items ?? []) {
+    const raw = r.line_item?.admin_graphql_api_id ?? (r.line_item_id ?? r.line_item?.id ? `gid://shopify/LineItem/${r.line_item_id ?? r.line_item?.id}` : null);
+    if (!raw) continue;
+    const design = await db.design.findFirst({ where: { shop, orderId, lineItemId: raw } });
+    if (!design) continue;
+    const ordered = r.line_item?.quantity ?? 0;
+    const remaining = r.line_item?.current_quantity;
+    const fullyRefunded = remaining === 0 || (remaining === undefined && ordered > 0 && (r.quantity ?? 0) >= ordered);
+    if (fullyRefunded) {
+      await setDesignStatus(shop, design.id, "cancelled");
+      cancelled++;
+      log.info("order.line_refunded", { shop, orderId, designId: design.id });
+    } else {
+      log.warn("order.line_partially_refunded", { shop, orderId, designId: design.id, refunded: r.quantity, ordered });
+    }
+  }
+  return cancelled;
 }

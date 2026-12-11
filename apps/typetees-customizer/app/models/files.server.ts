@@ -102,3 +102,29 @@ export async function deleteOrphanUploads(olderThan: Date) {
   await db.storedFile.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
   return rows.length;
 }
+
+/**
+ * Retention: removes draft designs (never ordered) not touched since the cutoff,
+ * with their files. An upload another design still uses is handed to that
+ * design instead of being deleted.
+ */
+export async function deleteStaleDrafts(olderThan: Date, take = 200) {
+  const drafts = await db.design.findMany({
+    where: { status: "draft", orderId: null, updatedAt: { lt: olderThan } },
+    select: { id: true, shop: true },
+    take,
+  });
+  for (const draft of drafts) {
+    const uploads = await db.storedFile.findMany({ where: { designId: draft.id, kind: "upload" }, select: { id: true } });
+    for (const upload of uploads) {
+      const user = await db.design.findFirst({
+        where: { shop: draft.shop, id: { not: draft.id }, document: { contains: upload.id } },
+        select: { id: true },
+      });
+      if (user) await db.storedFile.update({ where: { id: upload.id }, data: { designId: user.id } });
+    }
+    await deleteFiles({ shop: draft.shop, designId: draft.id });
+    await db.design.delete({ where: { id: draft.id } });
+  }
+  return drafts.length;
+}

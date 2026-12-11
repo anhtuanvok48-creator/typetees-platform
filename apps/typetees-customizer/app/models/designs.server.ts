@@ -133,8 +133,34 @@ export async function linkDesignToOrder(input: {
 }) {
   const design = await db.design.findFirst({ where: { shop: input.shop, id: input.designId } });
   if (!design) return { linked: false as const, reason: "not_found" as const };
-  if (design.orderId && design.orderId !== input.orderId) {
-    return { linked: false as const, reason: "other_order" as const, design };
+  if (design.orderId === input.orderId && design.lineItemId === input.lineItemId) {
+    return { linked: true as const, design, copied: false }; // webhook retry
+  }
+  if (design.orderId) {
+    // Already on another order or line ("buy again", the same design on two
+    // variants): every line needs its own print job, so link a frozen copy.
+    const existingCopy = await db.design.findFirst({
+      where: { shop: input.shop, orderId: input.orderId, lineItemId: input.lineItemId },
+    });
+    if (existingCopy) return { linked: true as const, design: existingCopy, copied: true };
+    const copy = await db.design.create({
+      data: {
+        shop: input.shop,
+        templateId: design.templateId,
+        productId: design.productId,
+        variantId: design.variantId,
+        document: design.document,
+        summary: design.summary,
+        customerId: design.customerId,
+        accessToken: newAccessToken(),
+        status: "ordered",
+        orderId: input.orderId,
+        orderName: input.orderName,
+        lineItemId: input.lineItemId,
+        orderedAt: input.orderedAt,
+      },
+    });
+    return { linked: true as const, design: copy, copied: true };
   }
   const updated = await db.design.update({
     where: { id: design.id },
@@ -146,7 +172,7 @@ export async function linkDesignToOrder(input: {
       orderedAt: design.orderedAt ?? input.orderedAt,
     },
   });
-  return { linked: true as const, design: updated };
+  return { linked: true as const, design: updated, copied: false };
 }
 
 export async function setDesignStatus(shop: string, id: string, status: DesignStatus) {

@@ -6,9 +6,10 @@ import { action as uploadAction } from "../../routes/proxy.uploads";
 import { action as saveAction } from "../../routes/proxy.designs";
 import { action as orderCreated } from "../../routes/webhooks.orders.create";
 import { action as orderCancelled } from "../../routes/webhooks.orders.cancelled";
+import { action as refundCreated } from "../../routes/webhooks.refunds.create";
 import { action as compliance } from "../../routes/webhooks.compliance";
 import { upsertTemplate } from "../../models/templates.server";
-import { readFileBytes } from "../../models/files.server";
+import { deleteStaleDrafts, readFileBytes } from "../../models/files.server";
 import { defaultTemplateConfig } from "../../customizer/schema";
 import { runDueJobs } from "../../worker.server";
 import { claimNext, enqueue, failJob, LOCK_TIMEOUT_MS } from "../../models/jobs.server";
@@ -103,15 +104,26 @@ describe("customer journey: design → order → print files", () => {
     expect(await h.client.storedFile.count({ where: { designId: saved.designId, kind: "print_png" } })).toBe(1);
   });
 
-  it("won't move a design to a different order", async () => {
+  it("gives a reorder of the same design its own copy and print job, without moving the original", async () => {
     const saved = await customerSavesDesign();
     h.webhook.mockResolvedValue({ shop: SHOP, topic: "ORDERS_CREATE", payload: orderPayload(saved.designId) });
     await orderCreated(routeArgs(webhookRequest()));
+    // "Buy again" copies line item properties, so a second order carries the same _design_id.
     const other = { ...orderPayload(saved.designId), id: 2002, admin_graphql_api_id: "gid://shopify/Order/2002", name: "#2002" };
     h.webhook.mockResolvedValue({ shop: SHOP, topic: "ORDERS_CREATE", payload: other });
     await orderCreated(routeArgs(webhookRequest()));
-    const design = await h.client.design.findUniqueOrThrow({ where: { id: saved.designId } });
-    expect(design.orderId).toBe("gid://shopify/Order/1001");
+    await orderCreated(routeArgs(webhookRequest())); // redelivery doesn't make a second copy
+
+    const original = await h.client.design.findUniqueOrThrow({ where: { id: saved.designId } });
+    expect(original.orderId).toBe("gid://shopify/Order/1001");
+    const copies = await h.client.design.findMany({ where: { orderId: "gid://shopify/Order/2002" } });
+    expect(copies).toHaveLength(1);
+    expect(copies[0]).toMatchObject({ status: "ordered", orderName: "#2002", document: original.document, summary: original.summary });
+    expect(copies[0].accessToken).not.toBe(original.accessToken);
+    expect(await h.client.job.count({ where: { dedupeKey: `render:${copies[0].id}` } })).toBe(1);
+
+    await runDueJobs();
+    expect(await h.client.storedFile.count({ where: { designId: copies[0].id, kind: "print_png" } })).toBe(1);
   });
 
   it("ignores forged or foreign design ids in line item properties", async () => {
@@ -121,6 +133,24 @@ describe("customer journey: design → order → print files", () => {
     h.webhook.mockResolvedValue({ shop: "other.myshopify.com", topic: "ORDERS_CREATE", payload: orderPayload("cdoesnotexist0001") });
     await orderCreated(routeArgs(webhookRequest()));
     expect(await h.client.job.count()).toBe(0);
+  });
+
+  it("takes fully refunded lines out of the print queue, but keeps partially refunded ones", async () => {
+    const saved = await customerSavesDesign();
+    h.webhook.mockResolvedValue({ shop: SHOP, topic: "ORDERS_CREATE", payload: orderPayload(saved.designId) });
+    await orderCreated(routeArgs(webhookRequest()));
+    const refund = (quantity: number, lineQty: number) => ({
+      order_id: 1001,
+      refund_line_items: [{ quantity, line_item_id: 1, line_item: { id: 1, admin_graphql_api_id: "gid://shopify/LineItem/1", quantity: lineQty } }],
+    });
+
+    h.webhook.mockResolvedValue({ shop: SHOP, topic: "REFUNDS_CREATE", payload: refund(1, 2) });
+    expect((await refundCreated(routeArgs(webhookRequest()))).status).toBe(200);
+    expect((await h.client.design.findUniqueOrThrow({ where: { id: saved.designId } })).status).toBe("ordered");
+
+    h.webhook.mockResolvedValue({ shop: SHOP, topic: "REFUNDS_CREATE", payload: refund(2, 2) });
+    await refundCreated(routeArgs(webhookRequest()));
+    expect((await h.client.design.findUniqueOrThrow({ where: { id: saved.designId } })).status).toBe("cancelled");
   });
 
   it("marks designs cancelled when the order is cancelled", async () => {
@@ -152,6 +182,29 @@ describe("customer journey: design → order → print files", () => {
 });
 
 describe("job queue", () => {
+  it("deletes stale drafts with their files, but keeps ordered designs and shared uploads", async () => {
+    const ordered = await customerSavesDesign();
+    h.webhook.mockResolvedValue({ shop: SHOP, topic: "ORDERS_CREATE", payload: orderPayload(ordered.designId) });
+    await orderCreated(routeArgs(webhookRequest()));
+    const draft = await customerSavesDesign();
+    // Same upload used by another design: it must survive the draft's deletion.
+    const draftDoc = (await h.client.design.findUniqueOrThrow({ where: { id: draft.designId } })).document;
+    const sharedUpload = (await h.client.storedFile.findFirstOrThrow({ where: { designId: draft.designId, kind: "upload" } })).id;
+    const keeper = await h.client.design.create({
+      data: { shop: SHOP, templateId: (await h.client.customizerTemplate.findFirstOrThrow()).id, productId: "gid://shopify/Product/42", document: draftDoc, accessToken: "keeper-token" },
+    });
+    const old = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000);
+    await h.client.$executeRawUnsafe(`UPDATE "Design" SET "updatedAt" = ? WHERE "id" != ?`, old.getTime(), keeper.id);
+
+    expect(await deleteStaleDrafts(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000))).toBe(1);
+    expect(await h.client.design.findUnique({ where: { id: draft.designId } })).toBeNull();
+    expect(await h.client.design.findUnique({ where: { id: ordered.designId } })).not.toBeNull();
+    expect(await h.client.design.findUnique({ where: { id: keeper.id } })).not.toBeNull();
+    const upload = await h.client.storedFile.findUniqueOrThrow({ where: { id: sharedUpload } });
+    expect(upload.designId).toBe(keeper.id);
+    expect(await readFileBytes(upload)).not.toBeNull();
+  });
+
   it("retries with backoff, then fails permanently", async () => {
     const job = await enqueue("render_design", SHOP, { designId: "x" }, { maxAttempts: 2 });
     const first = (await claimNext())!;
