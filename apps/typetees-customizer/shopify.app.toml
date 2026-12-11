@@ -7,7 +7,7 @@ name = "typetees-customizer"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "write_products"
+scopes = "write_products,write_app_proxy"
 
 # Customizer settings per product, written by the app and read by the theme block.
 [product.metafields.app.customizer]
@@ -27,6 +27,16 @@ api_version = "2027-01"
   [[webhooks.subscriptions]]
   uri = "/webhooks/app/scopes_update"
   topics = [ "app/scopes_update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/compliance"
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+
+# Storefront -> app: https://{shop}/apps/typetees/* is proxied to {application_url}/proxy/*
+[app_proxy]
+url = "/proxy"
+prefix = "apps"
+subpath = "typetees"
 
 [auth]
 redirect_urls = [ "https://example.com/api/auth" ]
