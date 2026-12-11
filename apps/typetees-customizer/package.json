@@ -24,7 +24,9 @@
     "seed:dev": "esbuild scripts/seed-dev-template.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/seed-dev-template.mjs --log-level=warning && node node_modules/.cache/seed-dev-template.mjs",
     "order:dev": "esbuild scripts/dev-test-order.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/dev-test-order.mjs --log-level=warning && node node_modules/.cache/dev-test-order.mjs",
     "build:worker": "esbuild app/worker.main.ts --bundle --platform=node --format=esm --packages=external --outfile=build/worker/index.js --log-level=warning",
-    "worker": "node build/worker/index.js"
+    "worker": "node build/worker/index.js",
+    "db:dev": "node -e \"require('fs').mkdirSync('.data',{recursive:true})\" && pglite-server --db=.data/dev-postgres --port=5433 --max-connections=8",
+    "db:import-sqlite": "esbuild scripts/sqlite-to-postgres.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/sqlite-to-postgres.mjs --log-level=warning && node node_modules/.cache/sqlite-to-postgres.mjs"
   },
   "type": "module",
   "engines": {
@@ -59,6 +61,8 @@
     "vite-tsconfig-paths": "^5.1.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-socket": "0.3.3",
     "@shopify/api-codegen-preset": "^1.2.0",
     "@shopify/polaris-types": "^2.0.0",
     "@types/eslint": "^9.6.1",

@@ -194,7 +194,7 @@ describe("job queue", () => {
       data: { shop: SHOP, templateId: (await h.client.customizerTemplate.findFirstOrThrow()).id, productId: "gid://shopify/Product/42", document: draftDoc, accessToken: "keeper-token" },
     });
     const old = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000);
-    await h.client.$executeRawUnsafe(`UPDATE "Design" SET "updatedAt" = ? WHERE "id" != ?`, old.getTime(), keeper.id);
+    await h.client.design.updateMany({ where: { id: { not: keeper.id } }, data: { updatedAt: old } });
 
     expect(await deleteStaleDrafts(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000))).toBe(1);
     expect(await h.client.design.findUnique({ where: { id: draft.designId } })).toBeNull();
