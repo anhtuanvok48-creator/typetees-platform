@@ -1,0 +1,14 @@
+{
+  "name": "typetees-platform",
+  "private": true,
+  "description": "Monorepo for the Typetees Shopify app and theme",
+  "scripts": {
+    "app:typecheck": "npm --prefix apps/typetees-customizer run typecheck",
+    "app:lint": "npm --prefix apps/typetees-customizer run lint",
+    "app:test": "npm --prefix apps/typetees-customizer test",
+    "app:build": "npm --prefix apps/typetees-customizer run build",
+    "app:prisma:validate": "npm --prefix apps/typetees-customizer run prisma -- validate",
+    "theme:check": "shopify theme check --path themes/typetees-theme",
+    "check": "npm run app:prisma:validate && npm run app:typecheck && npm run app:lint && npm run app:test && npm run app:build && npm run theme:check"
+  }
+}
