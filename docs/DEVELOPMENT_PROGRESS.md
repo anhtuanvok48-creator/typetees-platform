@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-11 (platform build, branch `feat/platform`)
 
-See [DELIVERY_REPORT.md](DELIVERY_REPORT.md) for architecture, production configuration and launch steps.
+See [DELIVERY_REPORT.md](DELIVERY_REPORT.md) for architecture, production configuration and launch steps, and [PRODUCTION_READINESS_AUDIT.md](PRODUCTION_READINESS_AUDIT.md) for the launch verdict and open risks.
 
 ## Repository layout
 
@@ -20,7 +20,7 @@ npm run check
 
 Runs Prisma validation, app typecheck, lint, tests, production build, theme check on the theme and theme check on the app extension.
 
-Latest result (2026-12-11): all steps pass. 91 tests in 10 files. Theme: 66 files, no offenses. Extension: 2 files, no offenses.
+Latest result (2026-12-11): all steps pass. 98 tests in 10 files. Theme: 66 files, no offenses. Extension: 2 files, no offenses.
 
 ## Guardrails (in force)
 
@@ -45,6 +45,21 @@ Latest result (2026-12-11): all steps pass. 91 tests in 10 files. Theme: 66 file
 | Dev store, theme | ✅ Verified | Previewed on the dev store: home, collection filters and sort, product variants, cart drawer (add, quantity, remove, empty state), predictive search, mobile layout, contact, blog empty state, search. |
 | Dev store, app | ✅ Verified live | Through the real app proxy and tunnel: customizer block renders on the product page (extension host theme), image upload, design save (palette validation enforced), load by token (wrong token → 404), add to cart with `Design` and `_design_id`. Test orders #1001 and #1002 (`npm run order:dev`): `orders/create` linked the designs, the worker rendered print PNG 3600×4500, PDF and mockup, and the `$app:print_files` order metafield was written. Cancelling #1002 marked its design cancelled. |
 
+## Production readiness (2026-12-11 audit)
+
+Verdict: not ready to launch yet. The code is release-candidate quality, but production infrastructure and configuration don't exist yet. There are 5 Critical items: database, production app config, file storage, the customizer block on the theme, and hosting. There are 4 open High items: monitoring, backups, a live checkout and refund test, and an admin walkthrough. Details and the path to launch are in [PRODUCTION_READINESS_AUDIT.md](PRODUCTION_READINESS_AUDIT.md).
+
+Fixed during the audit:
+- Reorders now get their own print job.
+- Editing after Add to cart no longer changes the carted design.
+- Fully refunded lines leave the print queue (new `refunds/create` webhook).
+- React Router security patch (7.18.7).
+- Webhook API version aligned to 2026-07.
+- Per-shop rate limit ceiling.
+- 90-day draft retention.
+- Startup config check.
+- Dedicated worker process (`npm run worker`).
+
 ## Open items
 
 1. **Add the app block to the Typetees theme's product template.** Shopify strips the `shopify://apps/...` block reference from `templates/product.json` when `shopify theme dev` syncs it, because the extension isn't released yet. The block renders on the extension host theme. After `shopify app deploy` (production step, needs approval), add it in the theme editor or keep the reference in `product.json`.
@@ -64,6 +79,7 @@ Latest result (2026-12-11): all steps pass. 91 tests in 10 files. Theme: 66 file
 
 ## Changelog
 
+- 2026-12-11: Production readiness audit. Fixes listed above; added PRODUCTION_READINESS_AUDIT.md.
 - 2026-12-11: Live end-to-end test on the dev store passed after the order scopes and protected customer data were approved. Fixed the standard-theme cart form bug. Added `npm run order:dev`, `scripts/dev-tunnel.sh` and DEV_TUNNEL.md.
 - 2026-12-11: Platform build on `feat/platform`: customizer v2 backend (print pipeline, orders, jobs, storage, admin), storefront customizer v2, complete green and white theme, `customizable` tag sync, dev seeding script, admin designs tests, Dockerfile and `.env.example` for production.
 - 2026-12-11: Phase 1 on `feat/phase-1-foundation`: data model, admin pages, theme app extension block, app proxy, compliance webhooks.

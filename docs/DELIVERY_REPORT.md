@@ -1,5 +1,7 @@
 # Typetees platform – Delivery report
 
+> Launch readiness, open risks and the path to production are tracked in [PRODUCTION_READINESS_AUDIT.md](PRODUCTION_READINESS_AUDIT.md).
+
 Date: 2026-12-11. Branch: `feat/platform` (stacked on `feat/phase-1-foundation` and `chore/readiness-check`). Nothing has been deployed, published or pushed.
 
 ## 1. What was built
@@ -28,7 +30,7 @@ Date: 2026-12-11. Branch: `feat/platform` (stacked on `feat/phase-1-foundation` 
 - **Uploads.** Re-encoded with sharp: EXIF stripped, only PNG, JPEG and WebP accepted (SVG and animated images rejected), 12,000 px limit.
 - **Rendering.** One SVG renderer drives the browser preview, the mockups and the print files. Print PNGs at template DPI carry pHYs metadata. PDFs are at physical size. Bundled OFL fonts keep text identical in preview and print.
 - **Background jobs.** Stored in the database, with atomic claims, exponential backoff, recovery of stuck locks and deduplication. An hourly cleanup removes orphan uploads older than 7 days.
-- **Orders.** `orders/create` links designs to order line items (idempotently, and never moving a design to another order) and queues print rendering. `orders/cancelled` marks designs cancelled. Print file links are written to the order's app-owned `$app:print_files` metafield.
+- **Orders.** `orders/create` links designs to order line items idempotently and queues print rendering. A reorder or a second line with the same design gets its own frozen copy. `orders/cancelled` marks designs cancelled, and `refunds/create` takes fully refunded lines out of the print queue. Print file links are written to the order's app-owned `$app:print_files` metafield.
 - **Privacy.** Compliance webhooks: customer data request (logged), customer redact (anonymizes the customer's designs), shop redact (deletes the shop's files, designs, templates, jobs and sessions).
 - **Storage.** Local disk or any S3-compatible bucket. Files are served only through HMAC-signed, expiring links with `nosniff` and a sandbox CSP.
 - **Logging.** Structured JSON logs, level set by `LOG_LEVEL`.
@@ -79,7 +81,7 @@ Shopify stays the source of truth for products, variants, prices, carts, checkou
 
 ## 4. Test results
 
-- `npm run check`: all steps pass. Prisma validation, typecheck, lint, 91 tests (10 files), production build, theme check (66 files, no offenses), extension check (2 files, no offenses).
+- `npm run check`: all steps pass. Prisma validation, typecheck, lint, 98 tests (10 files), production build, theme check (66 files, no offenses), extension check (2 files, no offenses).
 - **Test coverage:**
   - schema and validation rules
   - renderer
