@@ -60,6 +60,14 @@ Fixed during the audit:
 - Startup config check.
 - Dedicated worker process (`npm run worker`).
 
+## Production infrastructure (prepared 2026-12-11, not provisioned)
+
+Railway (web + worker + Postgres), Cloudflare R2 and a Shopify custom app. All configuration is in the repository and tested; nothing is provisioned or deployed. Services, costs (≈ $20–22/month) and approval steps are in [DEPLOYMENT.md](DEPLOYMENT.md).
+- Database is PostgreSQL everywhere. Local: `npm run db:dev` (embedded PGlite on port 5433) and `.env` from `.env.example`. Tests: a throwaway in-memory Postgres per test file.
+- `npm run db:import-sqlite` copied the old dev SQLite data to Postgres.
+- `GET /healthz`, R2 client settings, stricter production config check, `shopify.app.production.toml`, `.railway/railway.ts`, `.env.production.example`.
+- 108 tests.
+
 ## Open items
 
 1. **Add the app block to the Typetees theme's product template.** Shopify strips the `shopify://apps/...` block reference from `templates/product.json` when `shopify theme dev` syncs it, because the extension isn't released yet. The block renders on the extension host theme. After `shopify app deploy` (production step, needs approval), add it in the theme editor or keep the reference in `product.json`.
@@ -79,6 +87,7 @@ Fixed during the audit:
 
 ## Changelog
 
+- 2026-12-11: Production infrastructure prepared: PostgreSQL migration, Railway config, R2 storage, production Shopify app config, health check, deployment and recovery docs. Live dev order #1003 verified on Postgres.
 - 2026-12-11: Production readiness audit. Fixes listed above; added PRODUCTION_READINESS_AUDIT.md.
 - 2026-12-11: Live end-to-end test on the dev store passed after the order scopes and protected customer data were approved. Fixed the standard-theme cart form bug. Added `npm run order:dev`, `scripts/dev-tunnel.sh` and DEV_TUNNEL.md.
 - 2026-12-11: Platform build on `feat/platform`: customizer v2 backend (print pipeline, orders, jobs, storage, admin), storefront customizer v2, complete green and white theme, `customizable` tag sync, dev seeding script, admin designs tests, Dockerfile and `.env.example` for production.

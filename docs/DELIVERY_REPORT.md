@@ -59,7 +59,7 @@ Shopify ──► Customizer app (React Router server)
               ├─ Proxy routes: designs, uploads, fonts
               ├─ Admin routes (embedded, App Bridge, session tokens)
               ├─ Webhooks: orders/create, orders/cancelled, app/*, compliance
-              ├─ Prisma → database (SQLite in dev)
+              ├─ Prisma → database (PostgreSQL)
               ├─ Storage → local disk or S3-compatible
               └─ In-process worker → render_design, cleanup_uploads jobs
                       └─ writes print files and the order metafield via Admin API
@@ -87,7 +87,7 @@ Shopify stays the source of truth for products, variants, prices, carts, checkou
   - renderer
   - services (storage, signing, images, jobs, rate limits)
   - print pipeline (real PNG and PDF output)
-  - the full customer journey from upload to save, order webhook, print files, order metafield, cancellation and compliance redaction (on a real SQLite database built from the migrations)
+  - the full customer journey from upload to save, order webhook, print files, order metafield, cancellation and compliance redaction (on a real PostgreSQL engine, PGlite, built from the migrations)
   - storefront proxy routes
   - admin templates and designs routes
   - webhooks
@@ -98,7 +98,7 @@ Shopify stays the source of truth for products, variants, prices, carts, checkou
 
 ## 5. Known limitations
 
-- **Database.** Development uses SQLite. For production, use PostgreSQL (see section 6). The migrations are SQLite SQL and need a fresh baseline for PostgreSQL.
+- **Database.** PostgreSQL in every environment since 2026-12-11. Production setup is in [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Rate limiting** is in memory, per process. With several web replicas, limits apply per replica.
 - **Background jobs** run inside the web process. Every replica can run the worker safely (claims are atomic), and `WORKER_ENABLED=false` turns it off on a replica.
 - **Fonts** are the eight bundled families. More can be added from `@expo-google-fonts/*` in `app/customizer/fonts.ts`.
@@ -116,7 +116,7 @@ Environment variables are documented in `apps/typetees-customizer/.env.example`:
 
 Recommended production setup:
 - **Hosting:** a Node 22 host that keeps a process running (needed for the worker), with HTTPS. The included `Dockerfile` builds the server and runs `prisma migrate deploy` on start.
-- **Database:** PostgreSQL. In `prisma/schema.prisma`, set `provider = "postgresql"` and `url = env("DATABASE_URL")`. Move the SQLite migrations aside, generate a new baseline with `prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script`, and apply it with `prisma migrate deploy`.
+- **Database:** PostgreSQL (done). Railway Postgres in production; see [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Files:** an S3-compatible bucket (private, no public ACL). The app serves files only through signed links.
 - **Secrets:** a separate long random `FILE_SIGNING_SECRET`, stored in the host's secret manager.
 - **Backups:** daily database snapshots with point-in-time recovery if the provider offers it, and bucket versioning or lifecycle rules for the file storage.

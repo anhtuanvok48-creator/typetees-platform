@@ -2,6 +2,22 @@
 
 Date: 2026-12-11. Branch: `feat/platform`. Scope: the customizer app, the theme app extension, the Typetees theme, and the deployment setup. Nothing was deployed or published, and nothing on the production store `5nam01-r0.myshopify.com` was touched. The dev store test orders #1001 and #1002 were left in place.
 
+## Update 2026-12-11: infrastructure prepared
+
+Ryan chose Railway (hosting), Railway Postgres, Cloudflare R2 and a Shopify custom app for the Typetees store only. Everything that can be done without paid or production resources is done; see [DEPLOYMENT.md](DEPLOYMENT.md) for the services, costs and the approval steps.
+
+| Item | Status |
+| --- | --- |
+| C1 Database | **Code done.** Prisma on PostgreSQL with a baseline migration; tests run on a real Postgres engine; dev data imported. Waits for Railway Postgres to be provisioned. |
+| C2 Production app config | **Code done.** `shopify.app.production.toml` (separate app, custom distribution, `SingleMerchant`), kept in sync with the dev config by a test. Waits for the production app's client id and URL. |
+| C3 File storage | **Code done.** R2 client settings, private bucket, signed links, retention. Waits for the bucket and API token. |
+| C4 Customizer on the theme | Unchanged: needs `shopify app deploy --config production`. |
+| C5 Hosting | **Code done.** `.railway/railway.ts` (web, worker, Postgres), `/healthz`, Docker build. Waits for the Railway project. |
+| H1 Monitoring | Partly: `/healthz` and JSON logs; uptime monitor and log alert still to set up. |
+| H2 Backups | Procedure written (Railway Pro scheduled backups, `pg_dump`, restore drill); not yet enabled. |
+
+Tests: **108 in 12 files** pass (`npm run check`).
+
 ## Verdict
 
 **Not ready to launch yet, but close.** The application code is release-candidate quality:
