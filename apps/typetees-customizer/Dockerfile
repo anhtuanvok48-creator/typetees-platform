@@ -13,6 +13,9 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY . .
 
-RUN npm run build
+# The storefront bundle (extensions/customizer-block/assets/customizer.js) is
+# committed and shipped with `shopify app deploy`, so the server image only
+# needs the React Router build.
+RUN npx react-router build
 
 CMD ["npm", "run", "docker-start"]

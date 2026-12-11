@@ -1,100 +1,67 @@
 # TYPETEES_PLATFORM – Development Progress
 
-Last updated: 2026-12-11 (Phase 1)
+Last updated: 2026-12-11 (platform build, branch `feat/platform`)
+
+See [DELIVERY_REPORT.md](DELIVERY_REPORT.md) for architecture, production configuration and launch steps.
 
 ## Repository layout
 
 | Path | What it is |
 | --- | --- |
-| `apps/typetees-customizer` | Shopify embedded app (React Router 7, Prisma + SQLite for dev, Polaris web components) plus the `customizer-block` theme app extension. |
-| `themes/typetees-theme` | Liquid theme (Shopify skeleton-style structure: sections, blocks, snippets). |
-| `docs/` | Project docs, including this file. |
-| `packages/`, `infrastructure/` | Empty placeholders. |
+| `apps/typetees-customizer` | Shopify embedded app (React Router 7, Prisma, Polaris web components), the `customizer-block` theme app extension, and the storefront customizer source (`storefront/`). |
+| `themes/typetees-theme` | The Typetees storefront theme (green and white, Online Store 2.0, JSON templates). |
+| `docs/` | This file and the delivery report. |
 
 ## How to verify the repo
-
-From the repo root:
 
 ```bash
 npm run check
 ```
 
-This runs, in order: Prisma schema validation, app typecheck, app lint, app tests (Vitest), app production build, `shopify theme check` on the theme, and theme check on the app's theme extension. Individual steps are available as `app:*`, `theme:check` and `extension:check` scripts in the root `package.json`.
+Runs Prisma validation, app typecheck, lint, tests, production build, theme check on the theme and theme check on the app extension.
 
-## Guardrails
+Latest result (2026-12-11): all steps pass. 90 tests in 10 files. Theme: 66 files, no offenses. Extension: 2 files, no offenses.
 
-- No `shopify app deploy`, no `theme push`/`publish` to a live theme, no migrations against any non-local database.
-- Work on branches, small commits, no force-push or history rewrites.
-- `apps/typetees-customizer/vite.config.ts` has an uncommitted local change (a trycloudflare tunnel host in `allowedHosts`). It is intentionally left out of commits.
+## Guardrails (in force)
 
-## Readiness check – 2026-12-11
+- No `shopify app deploy`, no theme publish, no changes to the production store `5nam01-r0.myshopify.com`, no migrations against non-local databases, no paid services.
+- Dev store only: `typetees-development.myshopify.com`. The theme is previewed there as an unpublished development theme (`shopify theme dev`).
+- Branches and small commits, no force-push or history rewrites.
+- `apps/typetees-customizer/vite.config.ts` carries Ryan's uncommitted tunnel host change. It is never committed.
 
-| Capability | Result | Evidence |
+## Status by area
+
+| Area | Status | Notes |
 | --- | --- | --- |
-| Read/modify files | ✅ | Created and edited files in app, root and docs. |
-| npm scripts | ✅ | `npm run typecheck`, `lint`, `build` all pass. Node 26.14, npm 11.21. |
-| TypeScript | ✅ | `react-router typegen && tsc --noEmit` clean. |
-| Lint | ✅ | ESLint clean. |
-| Prisma | ✅ | `prisma validate`, `prisma generate`, `prisma migrate status` (local SQLite, up to date). |
-| Build | ✅ | `react-router build` succeeds. |
-| Theme check | ✅ | `shopify theme check`: 39 files, no offenses. |
-| Automated tests | ⚠️ → ✅ | No test runner existed. Added Vitest (`vitest.config.ts`, `npm test`) and webhook route tests. |
-| Inspect failures and fix | ✅ | New test exposed a crash in `webhooks.app.scopes_update.tsx` when `payload.current` is missing; fixed with a guard. |
-| Git | ✅ | Work on branches, small commits. |
-| Progress doc | ✅ | This file. |
+| Template management (admin) | ✅ Done | Pick a product, edit print areas (mockup, box, physical size), fonts, colors, text and image rules, DPI, required design. Synced to the `$app:customizer` product metafield and a `customizable` product tag. |
+| Storefront customizer | ✅ Done | Theme app extension block: text and image layers, drag, snap, keyboard nudge, fonts, colors, size, alignment, rotation, layer order, DPI quality check, preview dialog, saved designs, local resume. Built from `storefront/customizer/` with esbuild. |
+| Design storage and retrieval | ✅ Done | App proxy (`/apps/typetees/*`) with signature check, per-design access tokens, customer-owned designs, rate limits, body limits. |
+| Uploads | ✅ Done | PNG, JPEG, WebP only; re-encoded with sharp (EXIF stripped, size limits, animated images rejected). Local disk or S3-compatible storage. |
+| Print files | ✅ Done | Per-area print PNG (with DPI metadata) and PDF at physical size, plus mockup PNGs, rendered by the same SVG renderer as the preview. Background job with retries. |
+| Orders | ✅ Done | `orders/create` links designs to order lines and queues rendering; `orders/cancelled` marks designs; print file links written to the order's `$app:print_files` metafield. |
+| Admin designs | ✅ Done | List by status with pagination, detail with mockups, signed downloads, regenerate, mark printed. |
+| Privacy | ✅ Done | Compliance webhooks: customer data request logged, customer redact anonymizes designs, shop redact deletes everything for the shop. |
+| Theme | ✅ Done | Home, collections with filters and sorting, product page with customizer slot, cart page and AJAX cart drawer, predictive search, mega menu, mobile menu, about, contact, FAQ, blog, article, search, 404, password, gift card, policy links in footer. |
+| Dev store, theme | ✅ Verified | Previewed on the dev store: home, collection filters and sort, product variants, cart drawer (add, quantity, remove, empty state), predictive search, mobile layout, contact, blog empty state, search. |
+| Dev store, app | ⚠️ Partly verified | Customizer enabled on "The Complete Snowboard" (`npm run seed:dev`). App proxy GET verified live through Shopify and the tunnel. Saves and uploads return 500 because the running `shopify app dev` session predates the new Prisma client; needs a restart (see blockers). |
 
-Notes:
-- npm 11 skips install scripts of newly added packages unless approved (`npm install-scripts approve <pkg>`). It did not affect Vitest or jsdom; keep in mind if a new dependency needs a postinstall step.
+## Blockers and items waiting on Ryan
 
-## Phase 1 – Customizer foundation (code complete, not yet run against a dev store)
+1. **Restart `shopify app dev`.** The session started at 18:12 still holds the Prisma client from before the v2 tables, so live saves and uploads fail with 500. Reads through the proxy work.
+2. **Approve the new scopes on the dev store.** The installation only has `write_products` and `write_app_proxy`. Opening the app in the dev store admin prompts for `read_orders`/`write_orders`. Needed for order webhooks and the order metafield.
+3. **Protected customer data access.** Order webhooks need protected customer data access (at least Level 1) configured for the app in the Partner Dashboard, even on a dev store.
+4. **Add the app block in the theme editor.** Shopify removed the customizer app block from `templates/product.json` when it was synced to the development theme. The block type isn't resolvable outside the extension preview yet. After restarting `app dev`, add the "Typetees customizer" block to the product template in the theme editor, or after `shopify app deploy` the reference in `product.json` will resolve.
+5. **Admin sign-in.** I can't sign in to the Shopify admin, so the admin pages are covered by tests but not clicked through inside the admin.
 
-No Phase 1 existed in the repo, so the scope below was proposed on 2026-12-11 and Ryan confirmed it the same day. Work is on branch `feat/phase-1-foundation`, stacked on `chore/readiness-check`.
+## Not verified yet
 
-| # | Step | Status | Where |
-| --- | --- | --- | --- |
-| 1 | Remove Shopify template demo code and config | ✅ | `app/routes/app._index.tsx`, `shopify.app.toml` |
-| 2 | Data model for templates and saved designs | ✅ | `prisma/schema.prisma`, migration `20261211072519_add_customizer_templates_and_designs`, `app/customizer/config.ts`, `app/models/customizer.server.ts` |
-| 3 | Admin pages to set up each product's customizer | ✅ | `app/routes/app.templates._index.tsx`, `app/routes/app.templates.$id.tsx` |
-| 4 | Product-page customizer block | ✅ | `extensions/customizer-block/` (theme app extension), `themes/typetees-theme/sections/product.liquid` |
-| 5 | Designs on cart lines | ✅ | `app/routes/proxy.designs.tsx` (app proxy), block script, `themes/typetees-theme/sections/cart.liquid` |
-| + | Privacy (compliance) webhooks | ✅ | `app/routes/webhooks.compliance.tsx` |
-
-### How it fits together
-
-1. The merchant opens **Customizer templates** in the app, picks a product, and sets print areas, fonts, hex colors, max characters and on/off.
-2. Saving stores the template in the app DB and writes the same config as JSON to the product's app-owned metafield `$app:customizer` (defined in `shopify.app.toml`, merchant read-only).
-3. On the storefront, the **Typetees customizer** app block reads `product.metafields['$app'].customizer` and renders inputs named `properties[...]` inside the product form, with a live preview.
-4. On Add to cart, the block script POSTs the design to `/apps/typetees/designs` (app proxy → `/proxy/designs`). The app verifies the proxy signature, validates the design against the template, stores a `Design` and returns its id, which is added as the hidden property `_design_id`. If the proxy is unreachable, the visible properties still go to the cart.
-5. The cart page lists line item properties, hiding ones that start with `_`.
-
-### Config changes that take effect on the next `shopify app dev`
-
-- Scopes are now `write_products,write_app_proxy` (the demo metaobject scopes were removed). The dev store will ask to re-approve scopes.
-- New `[app_proxy]` (`/apps/typetees` → `/proxy`), new `$app:customizer` product metafield definition, and a compliance webhook subscription.
-- Removed the demo `demo_info` metafield, `example` metaobject and product price-change event subscription.
-- `shopify app config validate`: valid, no issues.
-
-### Tests (52, all passing in `npm run check`)
-
-- Pure rules: template form parsing, design validation, serialization.
-- Data layer and admin/proxy routes against a throwaway SQLite DB built from the real migrations (`app/test/test-db.ts`); the Admin API and auth are mocked.
-- Webhooks, including compliance topics.
-- Storefront block script in jsdom: preview, required text, save-then-submit, server errors, proxy down, stale design id.
-- The block markup and CSS were also checked visually in a browser with a static harness.
-
-### Not yet verified (needs a dev store)
-
-- Running end to end under `shopify app dev`: admin pages inside the Shopify admin, the block in the theme editor, and the app proxy round trip.
-- The Liquid path `product.metafields['$app'].customizer` inside the extension. Shopify documents the `$app` prefix for theme app extensions; confirm it renders on the dev store.
-- Fonts are shown by name only; the storefront doesn't load web fonts yet.
-
-### Next candidates
-
-- Load the chosen fonts on the storefront.
-- Show the saved design on the order in the admin (line item properties already carry it).
-- A merchant-side list of saved designs.
+- The `product.metafields['$app'].customizer` path rendering inside the app block on the dev store (needs blockers 1 and 4).
+- A full checkout on the dev store with a design, the order webhook, print files and the order metafield (needs blockers 1 to 3). The same flow is covered end to end in `app/services/__tests__/order-journey.test.ts` against a real SQLite database.
+- 404 page in the preview: the Shopify CLI proxy fails on 404 responses under Node 26 ("Response body object should not be disturbed or locked"). The store's own preview link is behind the store password.
+- Docker image build (Docker isn't installed on this machine).
 
 ## Changelog
 
-- 2026-12-11: Phase 1 built on `feat/phase-1-foundation`: demo code removed, data model, admin pages, theme app extension block, app proxy for designs, compliance webhooks, theme cart properties. Vitest upgraded to 5, jsdom added.
-- 2026-12-11: Readiness check. Added Vitest and first tests, fixed scopes_update webhook crash, added root `package.json` with `npm run check`, created this file.
+- 2026-12-11: Platform build on `feat/platform`: customizer v2 backend (print pipeline, orders, jobs, storage, admin), storefront customizer v2, complete green and white theme, `customizable` tag sync, dev seeding script, admin designs tests, Dockerfile and `.env.example` for production.
+- 2026-12-11: Phase 1 on `feat/phase-1-foundation`: data model, admin pages, theme app extension block, app proxy, compliance webhooks.
+- 2026-12-11: Readiness check. Added Vitest, fixed the `scopes_update` webhook crash, added the root `npm run check`.

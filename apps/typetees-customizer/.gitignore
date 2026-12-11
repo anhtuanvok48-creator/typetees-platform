@@ -30,3 +30,4 @@ database.sqlite
 .react-router/
 # Local file storage (customer uploads, print files)
 /storage/
+!.env.example
