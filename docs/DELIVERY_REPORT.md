@@ -70,16 +70,16 @@ Shopify stays the source of truth for products, variants, prices, carts, checkou
 | Item | Status |
 | --- | --- |
 | `shopify app config validate` | Valid |
-| App proxy on the dev store | Verified live: GET through Shopify and the tunnel returns app JSON; signature check passes |
-| Template, metafield and tag on the dev store | Seeded on "The Complete Snowboard" with `npm run seed:dev` |
+| Scopes and protected customer data | Granted on the dev store (`read_orders`, `write_orders`, `write_products`, `write_app_proxy`); webhook subscriptions register without errors |
+| App proxy | Verified live: upload, save, load, signature check |
+| Customizer block | Renders on the product page (extension host theme); add to cart carries `Design` and `_design_id` |
+| Orders | Verified live with test orders #1001 and #1002: `orders/create` links designs, print PNG, PDF and mockup render, `$app:print_files` order metafield written; `orders/cancelled` marks designs cancelled |
 | Theme on the dev store | Previewed as an unpublished development theme; key flows verified in a browser |
-| Live design save and upload | Blocked: the running `shopify app dev` needs a restart (old Prisma client in memory) |
-| Order webhooks on the dev store | Blocked: the dev store hasn't granted order scopes yet; protected customer data access must be set in the Partner Dashboard |
-| App block in the dev theme | Needs adding in the theme editor after the restart (Shopify dropped the block reference on sync) |
+| App block in the Typetees theme | Added in the theme editor after `shopify app deploy`; Shopify strips unreleased app block references on `theme dev` sync |
 
 ## 4. Test results
 
-- `npm run check`: all steps pass. Prisma validation, typecheck, lint, 90 tests (10 files), production build, theme check (66 files, no offenses), extension check (2 files, no offenses).
+- `npm run check`: all steps pass. Prisma validation, typecheck, lint, 91 tests (10 files), production build, theme check (66 files, no offenses), extension check (2 files, no offenses).
 - **Test coverage:**
   - schema and validation rules
   - renderer
@@ -102,7 +102,7 @@ Shopify stays the source of truth for products, variants, prices, carts, checkou
 - **Fonts** are the eight bundled families. More can be added from `@expo-google-fonts/*` in `app/customizer/fonts.ts`.
 - **Customer accounts.** The theme links to Shopify's new customer accounts and doesn't include classic account templates.
 - **Design ids in cart properties.** A design id is random and only appears in its owner's cart. An order that carries someone else's draft id would link that design, but ids aren't guessable or listed anywhere.
-- **Not yet verified on the dev store:** see the blockers in `DEVELOPMENT_PROGRESS.md`.
+- **Not yet verified:** a storefront checkout with payment, the admin pages inside the Shopify admin, and the Docker build. See `DEVELOPMENT_PROGRESS.md`.
 
 ## 6. Production configuration
 
@@ -133,7 +133,8 @@ None of these steps have been run. Each needs Ryan's go-ahead.
 
 ## 8. Launch checklist
 
-- [ ] Restart `shopify app dev`, approve the new scopes on the dev store, and finish the live test: block renders, upload, save, add to cart, test checkout, print files, order metafield.
+- [x] Live dev store test: block renders, upload, save, add to cart, test order, print files, order metafield, cancellation.
+- [ ] Place one storefront checkout with Shopify's test payment gateway on the dev store.
 - [ ] Enable the customizer on the real products in the admin and check each mockup and print box.
 - [ ] Set up menus (`main-menu`, `footer`), pages (`about`, `contact`, `faq` using the matching templates), policies, logo and social links.
 - [ ] Set up Search & Discovery filters (Color, Size, Price).

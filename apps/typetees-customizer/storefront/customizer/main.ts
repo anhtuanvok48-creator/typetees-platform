@@ -107,8 +107,19 @@ export class Customizer {
   }
 
   private findProductForm() {
-    const section = this.root.closest("section, .shopify-section") ?? document;
-    return (section.querySelector('form[action*="/cart/add"]') ?? document.querySelector('form[action*="/cart/add"]')) as HTMLFormElement | null;
+    // Sections often hold several /cart/add forms (installments banner, quick add).
+    // Prefer the real add-to-cart form: data-type marker, then one with a submit button.
+    const pick = (scope: ParentNode) => {
+      const forms = [...scope.querySelectorAll<HTMLFormElement>('form[action*="/cart/add"]')];
+      return (
+        forms.find((f) => f.getAttribute("data-type") === "add-to-cart-form") ??
+        forms.find((f) => f.querySelector('[type="submit"], button:not([type]), [name="add"]')) ??
+        forms[0] ??
+        null
+      );
+    };
+    const section = this.root.closest("section, .shopify-section");
+    return (section && pick(section)) ?? pick(document);
   }
 
   private get area(): PrintArea {
@@ -224,9 +235,11 @@ export class Customizer {
     this.hiddenSummary = el("input", { type: "hidden", name: "properties[Design]", disabled: "" });
     this.hiddenId = el("input", { type: "hidden", name: "properties[_design_id]", disabled: "" });
     if (this.form && !this.root.closest("form")) {
-      if (!this.form.id) this.form.id = `tt-form-${uid()}`;
-      this.hiddenSummary.setAttribute("form", this.form.id);
-      this.hiddenId.setAttribute("form", this.form.id);
+      // Read the attribute, not form.id: a field named "id" (the variant input) shadows it.
+      let formId = this.form.getAttribute("id");
+      if (!formId) this.form.setAttribute("id", (formId = `tt-form-${uid()}`));
+      this.hiddenSummary.setAttribute("form", formId);
+      this.hiddenId.setAttribute("form", formId);
     }
     r.append(this.hiddenSummary, this.hiddenId);
   }

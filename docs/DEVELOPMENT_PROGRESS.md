@@ -20,7 +20,7 @@ npm run check
 
 Runs Prisma validation, app typecheck, lint, tests, production build, theme check on the theme and theme check on the app extension.
 
-Latest result (2026-12-11): all steps pass. 90 tests in 10 files. Theme: 66 files, no offenses. Extension: 2 files, no offenses.
+Latest result (2026-12-11): all steps pass. 91 tests in 10 files. Theme: 66 files, no offenses. Extension: 2 files, no offenses.
 
 ## Guardrails (in force)
 
@@ -43,25 +43,28 @@ Latest result (2026-12-11): all steps pass. 90 tests in 10 files. Theme: 66 file
 | Privacy | ✅ Done | Compliance webhooks: customer data request logged, customer redact anonymizes designs, shop redact deletes everything for the shop. |
 | Theme | ✅ Done | Home, collections with filters and sorting, product page with customizer slot, cart page and AJAX cart drawer, predictive search, mega menu, mobile menu, about, contact, FAQ, blog, article, search, 404, password, gift card, policy links in footer. |
 | Dev store, theme | ✅ Verified | Previewed on the dev store: home, collection filters and sort, product variants, cart drawer (add, quantity, remove, empty state), predictive search, mobile layout, contact, blog empty state, search. |
-| Dev store, app | ⚠️ Partly verified | Customizer enabled on "The Complete Snowboard" (`npm run seed:dev`). App proxy GET verified live through Shopify and the tunnel. Saves and uploads return 500 because the running `shopify app dev` session predates the new Prisma client; needs a restart (see blockers). |
+| Dev store, app | ✅ Verified live | Through the real app proxy and tunnel: customizer block renders on the product page (extension host theme), image upload, design save (palette validation enforced), load by token (wrong token → 404), add to cart with `Design` and `_design_id`. Test orders #1001 and #1002 (`npm run order:dev`): `orders/create` linked the designs, the worker rendered print PNG 3600×4500, PDF and mockup, and the `$app:print_files` order metafield was written. Cancelling #1002 marked its design cancelled. |
 
-## Blockers and items waiting on Ryan
+## Open items
 
-1. **Restart `shopify app dev`.** The session started at 18:12 still holds the Prisma client from before the v2 tables, so live saves and uploads fail with 500. Reads through the proxy work.
-2. **Approve the new scopes on the dev store.** The installation only has `write_products` and `write_app_proxy`. Opening the app in the dev store admin prompts for `read_orders`/`write_orders`. Needed for order webhooks and the order metafield.
-3. **Protected customer data access.** Order webhooks need protected customer data access (at least Level 1) configured for the app in the Partner Dashboard, even on a dev store.
-4. **Add the app block in the theme editor.** Shopify removed the customizer app block from `templates/product.json` when it was synced to the development theme. The block type isn't resolvable outside the extension preview yet. After restarting `app dev`, add the "Typetees customizer" block to the product template in the theme editor, or after `shopify app deploy` the reference in `product.json` will resolve.
-5. **Admin sign-in.** I can't sign in to the Shopify admin, so the admin pages are covered by tests but not clicked through inside the admin.
+1. **Add the app block to the Typetees theme's product template.** Shopify strips the `shopify://apps/...` block reference from `templates/product.json` when `shopify theme dev` syncs it, because the extension isn't released yet. The block renders on the extension host theme. After `shopify app deploy` (production step, needs approval), add it in the theme editor or keep the reference in `product.json`.
+2. **Admin pages inside the Shopify admin** are covered by tests but not clicked through, because the browser here isn't signed in to the admin.
+3. **Cloudflare quick tunnels are unreliable.** On 2026-12-11 the tunnel dropped and new ones were rate limited for about 50 minutes. Recovery: [DEV_TUNNEL.md](DEV_TUNNEL.md) and `scripts/dev-tunnel.sh`.
+4. **Test orders #1001 and #1002** exist on the dev store, tagged `typetees-dev-test`. #1002 is cancelled. Archive them in the admin when they're no longer needed.
 
 ## Not verified yet
 
-- The `product.metafields['$app'].customizer` path rendering inside the app block on the dev store (needs blockers 1 and 4).
-- A full checkout on the dev store with a design, the order webhook, print files and the order metafield (needs blockers 1 to 3). The same flow is covered end to end in `app/services/__tests__/order-journey.test.ts` against a real SQLite database.
-- 404 page in the preview: the Shopify CLI proxy fails on 404 responses under Node 26 ("Response body object should not be disturbed or locked"). The store's own preview link is behind the store password.
+- 404 page in the theme preview: the Shopify CLI proxy fails on 404 responses under Node 26. The store's own preview link is behind the store password.
+- A storefront checkout with payment (test orders were created through the Admin API instead, which fires the same webhook).
 - Docker image build (Docker isn't installed on this machine).
+
+## Fixed from live testing
+
+- **Design was missing from the cart on Shopify's standard themes.** The customizer picked the installments form (the first `/cart/add` form in the section), and `form.id` was shadowed by the variant input named `id`, so the hidden fields pointed at `[object HTMLInputElement]`. It now prefers the `add-to-cart-form`, or the form with a submit button, and reads the id attribute. A regression test covers it.
 
 ## Changelog
 
+- 2026-12-11: Live end-to-end test on the dev store passed after the order scopes and protected customer data were approved. Fixed the standard-theme cart form bug. Added `npm run order:dev`, `scripts/dev-tunnel.sh` and DEV_TUNNEL.md.
 - 2026-12-11: Platform build on `feat/platform`: customizer v2 backend (print pipeline, orders, jobs, storage, admin), storefront customizer v2, complete green and white theme, `customizable` tag sync, dev seeding script, admin designs tests, Dockerfile and `.env.example` for production.
 - 2026-12-11: Phase 1 on `feat/phase-1-foundation`: data model, admin pages, theme app extension block, app proxy, compliance webhooks.
 - 2026-12-11: Readiness check. Added Vitest, fixed the `scopes_update` webhook crash, added the root `npm run check`.

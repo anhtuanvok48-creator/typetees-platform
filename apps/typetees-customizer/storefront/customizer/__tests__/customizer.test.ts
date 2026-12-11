@@ -241,4 +241,35 @@ describe("storefront customizer", () => {
     buttonByText("Add text").click();
     expect((buttonByText("Add text") as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it("finds the real add-to-cart form when the block sits outside it, as in Shopify's standard themes", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => ok({ designId: "cdesign00000000002", token: "tok", summary: "Front: “Your text”", properties: {} }, 201)));
+    const config = defaultTemplateConfig();
+    document.body.innerHTML = `
+      <section class="shopify-section">
+        <form id="product-form-installment-main" action="/cart/add" method="post"><input type="hidden" name="id" value="7"></form>
+        <div data-typetees-customizer data-product-id="42" data-variant-id="7" data-proxy-base="/apps/typetees" data-logged-in="false" data-product-image="https://cdn.shopify.com/tee.png">
+          <script type="application/json" data-config>${JSON.stringify(toStorefrontConfig(config))}</script>
+          <div data-mount></div>
+        </div>
+        <form id="product-form-main" action="/cart/add" method="post" data-type="add-to-cart-form">
+          <input type="hidden" name="id" value="7">
+          <button type="submit" name="add">Add to cart</button>
+        </form>
+      </section>`;
+    const form = document.getElementById("product-form-main") as HTMLFormElement;
+    const submitted: FormData[] = [];
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitted.push(new FormData(form));
+    });
+    initCustomizers();
+    // The variant input named "id" shadows form.id; hidden fields must still point at the form's real id.
+    expect(document.querySelector('input[name="properties[_design_id]"]')!.getAttribute("form")).toBe("product-form-main");
+    buttonByText("Add text").click();
+    form.requestSubmit();
+    await flush();
+    expect(submitted).toHaveLength(1);
+    expect(submitted[0].get("properties[_design_id]")).toBe("cdesign00000000002");
+  });
 });

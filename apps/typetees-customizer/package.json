@@ -21,7 +21,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build:storefront": "esbuild storefront/customizer/main.ts --bundle --minify --format=iife --target=es2020 --legal-comments=none --outfile=extensions/customizer-block/assets/customizer.js",
-    "seed:dev": "esbuild scripts/seed-dev-template.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/seed-dev-template.mjs --log-level=warning && node node_modules/.cache/seed-dev-template.mjs"
+    "seed:dev": "esbuild scripts/seed-dev-template.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/seed-dev-template.mjs --log-level=warning && node node_modules/.cache/seed-dev-template.mjs",
+    "order:dev": "esbuild scripts/dev-test-order.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/dev-test-order.mjs --log-level=warning && node node_modules/.cache/dev-test-order.mjs"
   },
   "type": "module",
   "engines": {
