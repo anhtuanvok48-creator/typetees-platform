@@ -1,7 +1,8 @@
 {%- liquid
   assign config = product.metafields['$app'].customizer.value
   assign variant = product.selected_or_first_available_variant
-  assign proxy_base = routes.root_url | append: '/apps/typetees' | replace: '//', '/'
+  assign proxy_path = block.settings.proxy_path | default: '/apps/typetees' | strip
+  assign proxy_base = routes.root_url | append: proxy_path | replace: '//', '/'
 -%}
 
 {%- if config and config.enabled -%}
@@ -82,7 +83,14 @@
   "settings": [
     { "type": "text", "id": "heading", "label": "Heading", "default": "Make it yours" },
     { "type": "text", "id": "subheading", "label": "Subheading", "default": "Add your text or upload an image, then drag to position it." },
-    { "type": "color", "id": "accent_color", "label": "Accent color", "default": "#0B7A3E" }
+    { "type": "color", "id": "accent_color", "label": "Accent color", "default": "#0B7A3E" },
+    {
+      "type": "text",
+      "id": "proxy_path",
+      "label": "App proxy path",
+      "default": "/apps/typetees",
+      "info": "Only change this if the app proxy URL was customized under Settings > Apps > Typetees Customizer."
+    }
   ]
 }
 {% endschema %}
