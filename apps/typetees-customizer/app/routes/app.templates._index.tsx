@@ -9,6 +9,7 @@ import { defaultTemplateConfig } from "../customizer/schema";
 import {
   getTemplateByProduct,
   listTemplates,
+  syncCustomizableTag,
   syncTemplateMetafield,
   upsertTemplate,
 } from "../models/templates.server";
@@ -76,6 +77,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (photo) config.areas[0].mockupUrl = photo;
   const template = await upsertTemplate(session.shop, product, config);
   await syncTemplateMetafield(admin.graphql, product.id, config);
+  await syncCustomizableTag(admin.graphql, product.id, true).catch(() => undefined);
   return redirect(`/app/templates/${template.id}`);
 };
 

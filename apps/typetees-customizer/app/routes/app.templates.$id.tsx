@@ -16,6 +16,7 @@ import {
   clearTemplateMetafield,
   deleteTemplate,
   getTemplate,
+  syncCustomizableTag,
   syncTemplateMetafield,
   upsertTemplate,
 } from "../models/templates.server";
@@ -73,6 +74,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   if (form.get("intent") === "delete") {
     try {
       await clearTemplateMetafield(admin.graphql, template.productId);
+      await syncCustomizableTag(admin.graphql, template.productId, false);
     } catch (err) {
       // The product may already be deleted in Shopify; still remove our template.
       log.warn("admin.clear_metafield_failed", { shop: session.shop, err });
@@ -99,6 +101,12 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       errors: { form: `Saved, but the storefront wasn't updated: ${(err as Error).message}. Save again to retry.` },
       saved: false,
     };
+  }
+  try {
+    await syncCustomizableTag(admin.graphql, template.productId, parsed.value.enabled);
+  } catch (err) {
+    // The tag only drives a storefront badge; never fail the save over it.
+    log.warn("admin.sync_tag_failed", { shop: session.shop, templateId: template.id, err });
   }
   return { errors: {} as Record<string, string>, saved: true };
 };

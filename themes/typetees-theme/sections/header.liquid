@@ -245,12 +245,14 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .header__logo {
     display: inline-flex;
     align-items: center;
+    min-width: 0;
     text-decoration: none;
   }
 
@@ -260,9 +262,12 @@
   }
 
   .header__wordmark {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-family: var(--font-heading-family);
     font-weight: var(--font-heading-weight);
-    font-size: 1.5rem;
+    font-size: clamp(1.15rem, 1rem + 1vw, 1.5rem);
     letter-spacing: -0.03em;
     color: var(--color-primary);
   }
@@ -276,7 +281,7 @@
     align-items: center;
     justify-content: flex-end;
     gap: 0.1rem;
-    flex: 1 0 auto;
+    flex: 0 0 auto;
   }
 
   .header__search {
@@ -305,9 +310,8 @@
       display: none;
     }
 
-    .header__start,
-    .header__end {
-      flex: 0 0 auto;
+    .header__start {
+      flex: 0 1 auto;
     }
 
     .header__nav {

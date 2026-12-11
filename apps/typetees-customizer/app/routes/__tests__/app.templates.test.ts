@@ -64,6 +64,26 @@ describe("admin templates", () => {
     expect(template.config.text.fonts).toEqual(["Oswald"]);
   });
 
+  it("tags customizable products for the theme badge and untags when disabled", async () => {
+    const id = await create();
+    const tagCall = (root: string) =>
+      h.graphql.mock.calls.filter(([q]) => String(q).includes(`${root}(id:`)).map(([, o]) => (o as { variables: unknown }).variables);
+    expect(tagCall("tagsAdd")).toEqual([{ id: PRODUCT, tags: ["customizable"] }]);
+    const config = { ...defaultTemplateConfig(), enabled: false };
+    expect(await editAction(routeArgs(post({ config: JSON.stringify(config) }), { id }))).toEqual({ errors: {}, saved: true });
+    expect(tagCall("tagsRemove")).toEqual([{ id: PRODUCT, tags: ["customizable"] }]);
+  });
+
+  it("still saves when tagging fails", async () => {
+    const id = await create();
+    h.graphql.mockImplementation(async (query: string) =>
+      query.includes("tagsAdd(")
+        ? json({ data: { tagsAdd: { userErrors: [{ message: "Tags locked" }] } } })
+        : json({ data: { metafieldsSet: { userErrors: [] } } }),
+    );
+    expect(await editAction(routeArgs(post({ config: JSON.stringify(defaultTemplateConfig()) }), { id }))).toEqual({ errors: {}, saved: true });
+  });
+
   it("returns field errors and keeps the old config", async () => {
     const id = await create();
     const config = defaultTemplateConfig();

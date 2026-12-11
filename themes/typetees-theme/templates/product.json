@@ -3,30 +3,88 @@
     "main": {
       "type": "main-product",
       "blocks": {
-        "title": { "type": "title", "settings": { "show_vendor": false } },
-        "price": { "type": "price", "settings": {} },
-        "variant_picker": { "type": "variant_picker", "settings": {} },
-        "buy_buttons": { "type": "buy_buttons", "settings": { "show_quantity": true, "show_dynamic_checkout": true, "low_stock": 5 } },
+        "title": {
+          "type": "title",
+          "settings": {
+            "show_vendor": false
+          }
+        },
+        "price": {
+          "type": "price",
+          "settings": {}
+        },
+        "variant_picker": {
+          "type": "variant_picker",
+          "settings": {}
+        },
+        "buy_buttons": {
+          "type": "buy_buttons",
+          "settings": {
+            "show_quantity": true,
+            "show_dynamic_checkout": true,
+            "low_stock": 5
+          }
+        },
         "features": {
           "type": "features",
           "settings": {
-            "feature_1": "Printed and shipped in 2–4 business days",
+            "feature_1": "Printed and shipped in 2\u20134 business days",
             "feature_2": "Free reprints if anything goes wrong",
             "feature_3": "Soft, durable prints that last"
           }
         },
-        "description": { "type": "description", "settings": {} },
-        "size_fit": { "type": "collapsible_tab", "settings": { "heading": "Size and fit", "content": "<p>True to size with a relaxed fit. If you're between sizes, size down for a closer fit.</p>" } },
-        "care": { "type": "collapsible_tab", "settings": { "heading": "Care instructions", "content": "<p>Machine wash cold, inside out. Tumble dry low. Do not iron directly on the print.</p>" } },
-        "share": { "type": "share", "settings": {} }
+        "description": {
+          "type": "description",
+          "settings": {}
+        },
+        "size_fit": {
+          "type": "collapsible_tab",
+          "settings": {
+            "heading": "Size and fit",
+            "content": "<p>True to size with a relaxed fit. If you're between sizes, size down for a closer fit.</p>"
+          }
+        },
+        "care": {
+          "type": "collapsible_tab",
+          "settings": {
+            "heading": "Care instructions",
+            "content": "<p>Machine wash cold, inside out. Tumble dry low. Do not iron directly on the print.</p>"
+          }
+        },
+        "share": {
+          "type": "share",
+          "settings": {}
+        },
+        "customizer": {
+          "type": "shopify://apps/typetees-customizer/blocks/customizer/cde287c0-8712-781f-ea53-04eabc8abdd0a3119ae9",
+          "settings": {}
+        }
       },
-      "block_order": ["title", "price", "variant_picker", "buy_buttons", "features", "description", "size_fit", "care", "share"],
+      "block_order": [
+        "title",
+        "price",
+        "variant_picker",
+        "customizer",
+        "buy_buttons",
+        "features",
+        "description",
+        "size_fit",
+        "care",
+        "share"
+      ],
       "settings": {}
     },
     "recommendations": {
       "type": "product-recommendations",
-      "settings": { "heading": "You may also like", "limit": 4, "intent": "related" }
+      "settings": {
+        "heading": "You may also like",
+        "limit": 4,
+        "intent": "related"
+      }
     }
   },
-  "order": ["main", "recommendations"]
+  "order": [
+    "main",
+    "recommendations"
+  ]
 }

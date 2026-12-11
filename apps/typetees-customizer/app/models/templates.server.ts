@@ -121,3 +121,25 @@ export async function clearTemplateMetafield(graphql: AdminGraphql, productId: s
     "metafieldsDelete",
   );
 }
+
+/** Product tag the storefront theme uses to show a "Customizable" badge on product cards. */
+export const CUSTOMIZABLE_TAG = "customizable";
+
+/**
+ * Adds or removes the `customizable` product tag so themes (which can't read
+ * app-owned metafields outside app extensions) can badge customizable products.
+ */
+export async function syncCustomizableTag(graphql: AdminGraphql, productId: string, enabled: boolean) {
+  const root = enabled ? "tagsAdd" : "tagsRemove";
+  await gql(
+    graphql,
+    `#graphql
+    mutation customizerTag($id: ID!, $tags: [String!]!) {
+      ${root}(id: $id, tags: $tags) {
+        userErrors { field message }
+      }
+    }`,
+    { id: productId, tags: [CUSTOMIZABLE_TAG] },
+    root,
+  );
+}

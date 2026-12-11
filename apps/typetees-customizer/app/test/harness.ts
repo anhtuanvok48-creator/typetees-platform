@@ -57,7 +57,7 @@ export function setupHarness() {
   beforeEach(async () => {
     resetRateLimits();
     h.proxy.shop = SHOP;
-    h.graphql = vi.fn(async () => new Response(JSON.stringify({ data: { metafieldsSet: { userErrors: [] }, metafieldsDelete: { userErrors: [] } } })));
+    h.graphql = vi.fn(async () => new Response(JSON.stringify({ data: { metafieldsSet: { userErrors: [] }, metafieldsDelete: { userErrors: [] }, tagsAdd: { userErrors: [] }, tagsRemove: { userErrors: [] } } })));
     h.webhook = vi.fn();
     for (const t of ["job", "storedFile", "design", "customizerTemplate"] as const) {
       await (h.client[t] as unknown as { deleteMany: () => Promise<unknown> }).deleteMany();

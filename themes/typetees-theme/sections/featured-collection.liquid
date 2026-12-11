@@ -1,5 +1,8 @@
 {%- liquid
   assign collection = section.settings.collection
+  if collection == blank
+    assign collection = collections['all']
+  endif
   assign limit = section.settings.limit
 -%}
 <div class="section{% if section.settings.tint %} section--tint{% endif %}">
