@@ -1,0 +1,103 @@
+{%- liquid
+  assign config = product.metafields['$app'].customizer.value
+  assign field_id = 'typetees-' | append: block.id
+-%}
+
+{%- if config and config.enabled -%}
+  <div
+    class="typetees-customizer"
+    data-typetees-customizer
+    data-product-id="{{ product.id }}"
+    data-proxy-url="{{ block.settings.proxy_path | escape }}"
+    {{ block.shopify_attributes }}
+  >
+    {%- if block.settings.heading != blank -%}
+      <p class="typetees-customizer__heading">{{ block.settings.heading | escape }}</p>
+    {%- endif -%}
+
+    <div
+      class="typetees-customizer__preview"
+      data-preview
+      style="font-family: '{{ config.fonts.first | escape }}', sans-serif; color: {{ config.colors.first | escape }};"
+      aria-hidden="true"
+    >
+      {{- 'customizer.preview_placeholder' | t -}}
+    </div>
+
+    <label class="typetees-customizer__field" for="{{ field_id }}-text">
+      <span>{{ 'customizer.text_label' | t }}</span>
+      <input
+        id="{{ field_id }}-text"
+        type="text"
+        name="properties[Custom text]"
+        maxlength="{{ config.maxTextLength | escape }}"
+        data-text
+        required
+        autocomplete="off"
+      >
+      <small data-counter>0/{{ config.maxTextLength | escape }}</small>
+    </label>
+
+    <label class="typetees-customizer__field" for="{{ field_id }}-area">
+      <span>{{ 'customizer.print_area_label' | t }}</span>
+      <select id="{{ field_id }}-area" name="properties[Print area]" data-print-area>
+        {%- for area in config.printAreas -%}
+          <option value="{{ area | escape }}">{{ area | escape }}</option>
+        {%- endfor -%}
+      </select>
+    </label>
+
+    <label class="typetees-customizer__field" for="{{ field_id }}-font">
+      <span>{{ 'customizer.font_label' | t }}</span>
+      <select id="{{ field_id }}-font" name="properties[Font]" data-font>
+        {%- for font in config.fonts -%}
+          <option value="{{ font | escape }}">{{ font | escape }}</option>
+        {%- endfor -%}
+      </select>
+    </label>
+
+    <fieldset class="typetees-customizer__field typetees-customizer__colors">
+      <legend>{{ 'customizer.color_label' | t }}</legend>
+      {%- for color in config.colors -%}
+        <label class="typetees-customizer__swatch" style="--swatch: {{ color | escape }};">
+          <input
+            type="radio"
+            name="properties[Color]"
+            value="{{ color | escape }}"
+            data-color
+            {% if forloop.first %}checked{% endif %}
+          >
+          <span class="visually-hidden">{{ color | escape }}</span>
+        </label>
+      {%- endfor -%}
+    </fieldset>
+
+    <input type="hidden" name="properties[_design_id]" value="" data-design-id disabled>
+    <p class="typetees-customizer__error" data-error role="alert" hidden></p>
+  </div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Typetees customizer",
+  "target": "section",
+  "enabled_on": { "templates": ["product"] },
+  "javascript": "customizer.js",
+  "stylesheet": "customizer.css",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Personalize it"
+    },
+    {
+      "type": "text",
+      "id": "proxy_path",
+      "label": "Design save URL",
+      "info": "App proxy path that saves designs. Leave as is unless you changed the app proxy.",
+      "default": "/apps/typetees/designs"
+    }
+  ]
+}
+{% endschema %}

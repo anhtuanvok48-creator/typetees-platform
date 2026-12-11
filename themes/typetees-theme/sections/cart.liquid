@@ -16,6 +16,16 @@
         </td>
         <td>
           <p>{{ item.product.title }}</p>
+          {%- if item.properties.size > 0 -%}
+            <ul class="cart-item__properties">
+              {%- for property in item.properties -%}
+                {%- assign first_char = property.first | slice: 0 -%}
+                {%- if property.last != blank and first_char != '_' -%}
+                  <li>{{ property.first | escape }}: {{ property.last | escape }}</li>
+                {%- endif -%}
+              {%- endfor -%}
+            </ul>
+          {%- endif -%}
           {{ 'cart.remove' | t | link_to: item.url_to_remove }}
         </td>
         <td>

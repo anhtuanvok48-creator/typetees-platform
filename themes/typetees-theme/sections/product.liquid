@@ -34,6 +34,14 @@
       {% endfor %}
     </select>
 
+    {%- comment -%}
+      App blocks (such as the Typetees customizer) render inside the form so
+      their inputs, like line item properties, submit with Add to cart.
+    {%- endcomment -%}
+    {% for block in section.blocks %}
+      {% render block %}
+    {% endfor %}
+
     <input type="text" name="quantity" min="1" value="1">
 
     <input type="submit" value="Add to cart">
@@ -45,6 +53,7 @@
 {
   "name": "t:general.product",
   "settings": [],
+  "blocks": [{ "type": "@app" }],
   "disabled_on": {
     "groups": ["header", "footer"]
   }

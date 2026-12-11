@@ -1,0 +1,9 @@
+{
+  "customizer": {
+    "preview_placeholder": "Your text",
+    "text_label": "Your text",
+    "print_area_label": "Print area",
+    "font_label": "Font",
+    "color_label": "Text color"
+  }
+}
