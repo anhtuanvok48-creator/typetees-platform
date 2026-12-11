@@ -1,0 +1,77 @@
+// In-process background worker. Starts with the app server (entry.server.tsx)
+// unless WORKER_ENABLED=false (e.g. to run a dedicated worker instance instead).
+
+import db from "./db.server";
+import { claimNext, completeJob, enqueue, failJob } from "./models/jobs.server";
+import { deleteOrphanUploads } from "./models/files.server";
+import { renderDesignJob } from "./services/render-job.server";
+import { syncOrderMetafield } from "./services/order-metafield.server";
+import { log } from "./services/logger.server";
+
+type Handler = (shop: string, payload: Record<string, unknown>) => Promise<void>;
+
+export const handlers: Record<string, Handler> = {
+  async render_design(shop, payload) {
+    const designId = String(payload.designId ?? "");
+    await renderDesignJob(shop, designId, {
+      afterRender: async (id) => {
+        const design = await db.design.findUnique({ where: { id }, select: { orderId: true } });
+        if (design?.orderId) await syncOrderMetafield(shop, design.orderId);
+      },
+    });
+  },
+  async cleanup_uploads() {
+    const removed = await deleteOrphanUploads(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
+    if (removed) log.info("cleanup.orphan_uploads", { removed });
+  },
+};
+
+/** Runs due jobs until none are left. Returns how many ran. */
+export async function runDueJobs(limit = 20) {
+  let ran = 0;
+  while (ran < limit) {
+    const job = await claimNext();
+    if (!job) break;
+    ran++;
+    const handler = handlers[job.type];
+    try {
+      if (!handler) throw new Error(`No handler for job type ${job.type}`);
+      await handler(job.shop, JSON.parse(job.payload));
+      await completeJob(job.id);
+    } catch (err) {
+      const final = await failJob(job, err);
+      log[final ? "error" : "warn"]("job.failed", { jobId: job.id, type: job.type, shop: job.shop, attempt: job.attempts, final, err });
+    }
+  }
+  return ran;
+}
+
+declare global {
+  // eslint-disable-next-line no-var
+  var typeteesWorker: { timer: NodeJS.Timeout; cleanup: NodeJS.Timeout } | undefined;
+}
+
+export function startWorker(intervalMs = 2000) {
+  if (globalThis.typeteesWorker || process.env.WORKER_ENABLED === "false" || process.env.NODE_ENV === "test") return;
+  let busy = false;
+  const timer = setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      await runDueJobs();
+    } catch (err) {
+      log.error("worker.loop_error", { err });
+    } finally {
+      busy = false;
+    }
+  }, intervalMs);
+  const cleanup = setInterval(() => {
+    enqueue("cleanup_uploads", "*", {}, { dedupeKey: `cleanup:${new Date().toISOString().slice(0, 13)}` }).catch((err) =>
+      log.error("worker.cleanup_enqueue_failed", { err }),
+    );
+  }, 60 * 60 * 1000);
+  timer.unref();
+  cleanup.unref();
+  globalThis.typeteesWorker = { timer, cleanup };
+  log.info("worker.started", { intervalMs });
+}

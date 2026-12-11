@@ -1,147 +1,96 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PrismaClient } from "@prisma/client";
-import { createTestDb } from "../../test/test-db";
-
-const h = vi.hoisted(() => ({
-  client: null as unknown as PrismaClient,
-  graphql: null as unknown as ReturnType<typeof import("vitest").vi.fn>,
-}));
-vi.mock("../../db.server", () => ({
-  get default() {
-    return h.client;
-  },
-}));
-vi.mock("../../shopify.server", () => ({
-  authenticate: {
-    admin: vi.fn(async () => ({
-      session: { shop: "demo.myshopify.com" },
-      admin: { graphql: h.graphql },
-    })),
-  },
-}));
-
+import { describe, expect, it } from "vitest";
+import { h, routeArgs, setupHarness } from "../../test/harness";
 import { action as indexAction, loader as indexLoader } from "../app.templates._index";
 import { action as editAction, loader as editLoader } from "../app.templates.$id";
+import { defaultTemplateConfig } from "../../customizer/schema";
 
-let cleanup: () => Promise<void>;
-beforeAll(async () => {
-  const db = await createTestDb();
-  h.client = db.client;
-  cleanup = db.cleanup;
-});
-afterAll(() => cleanup());
-
+setupHarness();
 const PRODUCT = "gid://shopify/Product/42";
 const json = (body: unknown) => new Response(JSON.stringify(body));
 
-beforeEach(async () => {
-  await h.client.design.deleteMany();
-  await h.client.customizerTemplate.deleteMany();
-  h.graphql = vi.fn(async (query: string) => {
-    if (query.includes("customizerProductTitle")) {
-      return json({ data: { product: { id: PRODUCT, title: "Classic Tee" } } });
+function graphqlRouter() {
+  h.graphql.mockImplementation(async (query: string) => {
+    if (query.includes("customizerNewProduct")) {
+      return json({ data: { product: { id: PRODUCT, title: "Classic Tee", handle: "classic-tee", featuredMedia: { preview: { image: { url: "https://cdn.shopify.com/tee.png" } } } } } });
     }
-    if (query.includes("metafieldsSet")) return json({ data: { metafieldsSet: { userErrors: [] } } });
-    if (query.includes("metafieldsDelete")) return json({ data: { metafieldsDelete: { userErrors: [] } } });
-    throw new Error(`unexpected query: ${query}`);
+    if (query.includes("customizerProductImages")) {
+      return json({ data: { product: { id: PRODUCT, images: { nodes: [{ url: "https://cdn.shopify.com/tee.png", altText: "Front" }] } } } });
+    }
+    return json({ data: { metafieldsSet: { userErrors: [] }, metafieldsDelete: { userErrors: [] } } });
   });
-});
+}
 
 function post(fields: Record<string, string>) {
   const body = new FormData();
   for (const [k, v] of Object.entries(fields)) body.set(k, v);
   return new Request("https://app.test/app/templates", { method: "POST", body });
 }
-const args = (request: Request, params: Record<string, string> = {}) =>
-  ({ request, params, context: {} }) as never;
 
-async function createTemplate() {
-  const res = (await indexAction(args(post({ productId: PRODUCT })))) as Response;
+async function create() {
+  graphqlRouter();
+  const res = (await indexAction(routeArgs(post({ productId: PRODUCT })))) as Response;
   return res.headers.get("Location")!.split("/").pop()!;
 }
 
-describe("templates index", () => {
-  it("creates a template with defaults, syncs the metafield and redirects", async () => {
-    const res = (await indexAction(args(post({ productId: PRODUCT })))) as Response;
-    expect(res.status).toBe(302);
-    expect(res.headers.get("Location")).toMatch(/^\/app\/templates\/\w+$/);
-    expect(h.graphql.mock.calls.some(([q]) => String(q).includes("metafieldsSet"))).toBe(true);
-
-    const data = await indexLoader(args(new Request("https://app.test/app/templates")));
-    expect(data.templates).toHaveLength(1);
-    expect(data.templates[0]).toMatchObject({ productTitle: "Classic Tee", enabled: true });
+describe("admin templates", () => {
+  it("creates a template with defaults and the product photo as the front mockup", async () => {
+    const id = await create();
+    const { template, images } = await editLoader(routeArgs(new Request("https://app.test/x"), { id }));
+    expect(template.config.areas[0].mockupUrl).toBe("https://cdn.shopify.com/tee.png");
+    expect(images).toHaveLength(1);
+    const mf = h.graphql.mock.calls.find(([q]) => String(q).includes("metafieldsSet"))!;
+    const value = JSON.parse((mf[1] as { variables: { metafields: { value: string }[] } }).variables.metafields[0].value);
+    expect(value).toMatchObject({ v: 2, enabled: true });
+    const list = await indexLoader(routeArgs(new Request("https://app.test/app/templates")));
+    expect(list.templates[0]).toMatchObject({ productTitle: "Classic Tee", areas: ["Front", "Back"] });
   });
 
-  it("redirects to the existing template instead of duplicating", async () => {
-    const id = await createTemplate();
-    const res = (await indexAction(args(post({ productId: PRODUCT })))) as Response;
-    expect(res.headers.get("Location")).toBe(`/app/templates/${id}`);
-    expect(await h.client.customizerTemplate.count()).toBe(1);
+  it("doesn't duplicate and rejects non-product ids", async () => {
+    const id = await create();
+    const again = (await indexAction(routeArgs(post({ productId: PRODUCT })))) as Response;
+    expect(again.headers.get("Location")).toBe(`/app/templates/${id}`);
+    expect(await indexAction(routeArgs(post({ productId: "gid://shopify/Order/1" })))).toEqual({ error: "Pick a product to customize." });
   });
 
-  it("rejects a non-product id", async () => {
-    expect(await indexAction(args(post({ productId: "gid://shopify/Order/1" })))).toEqual({
-      error: "Pick a product to customize.",
-    });
-  });
-});
-
-describe("template editor", () => {
-  it("404s for an unknown template", async () => {
-    await expect(
-      editLoader(args(new Request("https://app.test/x"), { id: "missing" })),
-    ).rejects.toMatchObject({ status: 404 });
+  it("saves a valid config and syncs it", async () => {
+    const id = await create();
+    const config = defaultTemplateConfig();
+    config.text.fonts = ["Oswald"];
+    config.areas.push({ id: "sleeve", label: "Sleeve", mockupUrl: "", box: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, widthIn: 3, heightIn: 3 });
+    const res = await editAction(routeArgs(post({ config: JSON.stringify(config) }), { id }));
+    expect(res).toEqual({ errors: {}, saved: true });
+    const { template } = await editLoader(routeArgs(new Request("https://app.test/x"), { id }));
+    expect(template.config.areas.map((a) => a.id)).toEqual(["front", "back", "sleeve"]);
+    expect(template.config.text.fonts).toEqual(["Oswald"]);
   });
 
-  it("saves valid changes and syncs them to the metafield", async () => {
-    const id = await createTemplate();
-    h.graphql.mockClear();
-    const result = await editAction(
-      args(
-        post({
-          enabled: "on",
-          printAreas: "Front",
-          fonts: "Inter, Pacifico",
-          colors: "#111111",
-          maxTextLength: "12",
-        }),
-        { id },
-      ),
-    );
-    expect(result).toEqual({ errors: {}, saved: true });
-
-    const { template } = await editLoader(args(new Request("https://app.test/x"), { id }));
-    expect(template).toMatchObject({ fonts: ["Inter", "Pacifico"], maxTextLength: 12 });
-
-    const [, opts] = h.graphql.mock.calls[0] as [string, { variables: { metafields: { value: string }[] } }];
-    expect(JSON.parse(opts.variables.metafields[0].value).colors).toEqual(["#111111"]);
+  it("returns field errors and keeps the old config", async () => {
+    const id = await create();
+    const config = defaultTemplateConfig();
+    config.text.colors = ["red"];
+    const res = await editAction(routeArgs(post({ config: JSON.stringify(config) }), { id }));
+    expect(res).toMatchObject({ saved: false, errors: { "text.colors": expect.any(String) } });
+    expect(await editAction(routeArgs(post({ config: "{bad" }), { id }))).toMatchObject({ saved: false });
   });
 
-  it("returns field errors and does not save invalid input", async () => {
-    const id = await createTemplate();
-    const result = await editAction(
-      args(post({ printAreas: "", fonts: "Inter", colors: "blue", maxTextLength: "5" }), { id }),
-    );
-    expect(result).toMatchObject({ saved: false });
-    expect(Object.keys((result as { errors: object }).errors).sort()).toEqual(["colors", "printAreas"]);
+  it("reports when Shopify rejects the storefront sync", async () => {
+    const id = await create();
+    h.graphql.mockResolvedValueOnce(json({ data: { metafieldsSet: { userErrors: [{ message: "Nope" }] } } }));
+    const res = await editAction(routeArgs(post({ config: JSON.stringify(defaultTemplateConfig()) }), { id }));
+    expect(res).toMatchObject({ saved: false, errors: { form: expect.stringContaining("Nope") } });
   });
 
-  it("surfaces a Shopify error as a form error", async () => {
-    const id = await createTemplate();
-    h.graphql.mockResolvedValueOnce(
-      json({ data: { metafieldsSet: { userErrors: [{ field: ["value"], message: "Nope" }] } } }),
-    );
-    const result = await editAction(
-      args(post({ printAreas: "Front", fonts: "Inter", colors: "#000000", maxTextLength: "5" }), { id }),
-    );
-    expect(result).toMatchObject({ saved: false, errors: { form: expect.stringContaining("Nope") } });
-  });
-
-  it("deletes the template and clears the metafield", async () => {
-    const id = await createTemplate();
-    const res = (await editAction(args(post({ intent: "delete" }), { id }))) as Response;
+  it("deletes the template even if clearing the metafield fails", async () => {
+    const id = await create();
+    h.graphql.mockRejectedValueOnce(new Error("network"));
+    const res = (await editAction(routeArgs(post({ intent: "delete" }), { id }))) as Response;
     expect(res.headers.get("Location")).toBe("/app/templates");
-    expect(h.graphql.mock.calls.some(([q]) => String(q).includes("metafieldsDelete"))).toBe(true);
     expect(await h.client.customizerTemplate.count()).toBe(0);
+  });
+
+  it("404s for another shop's template", async () => {
+    const id = await create();
+    await h.client.customizerTemplate.update({ where: { id }, data: { shop: "other.myshopify.com" } });
+    await expect(editLoader(routeArgs(new Request("https://app.test/x"), { id }))).rejects.toMatchObject({ status: 404 });
   });
 });

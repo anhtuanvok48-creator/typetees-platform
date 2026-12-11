@@ -7,7 +7,7 @@ name = "typetees-customizer"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "write_products,write_app_proxy"
+scopes = "write_products,write_orders,read_orders,write_app_proxy"
 
 # Customizer settings per product, written by the app and read by the theme block.
 [product.metafields.app.customizer]
@@ -16,6 +16,13 @@ name = "Typetees customizer settings"
 description = "Print areas, fonts, colors and text limit for the product customizer"
 access.admin = "merchant_read"
 access.storefront = "public_read"
+
+# Designs and print files linked to an order, written by the app after rendering.
+[order.metafields.app.print_files]
+type = "json"
+name = "Typetees print files"
+description = "Customer designs on this order and their generated print files"
+access.admin = "merchant_read"
 
 [webhooks]
 api_version = "2027-01"
@@ -27,6 +34,14 @@ api_version = "2027-01"
   [[webhooks.subscriptions]]
   uri = "/webhooks/app/scopes_update"
   topics = [ "app/scopes_update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/create"
+  topics = [ "orders/create" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/cancelled"
+  topics = [ "orders/cancelled" ]
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/compliance"

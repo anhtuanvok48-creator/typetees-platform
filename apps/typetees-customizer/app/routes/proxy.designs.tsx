@@ -1,63 +1,35 @@
-import type { ActionFunctionArgs } from "react-router";
-import { authenticate } from "../shopify.server";
-import { toLineItemProperties, validateDesign } from "../customizer/config";
-import { createDesign, getTemplateByProduct } from "../models/customizer.server";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { listCustomerDesigns } from "../models/designs.server";
+import { handleErrors, json } from "../services/http.server";
+import { readJsonBody, requireProxy, toProductGid } from "../services/proxy.server";
+import { saveDesignFromStorefront } from "../services/designs-api.server";
 
-// Storefront requests arrive through the app proxy:
-//   https://{shop}/apps/typetees/designs  ->  {app}/proxy/designs
-// Shopify signs every proxied request; authenticate.public.appProxy verifies it.
+// Storefront: /apps/typetees/designs
+// GET  -> the logged-in customer's saved designs (optionally ?productId=)
+// POST -> create or update a design: { productId, variantId, design, designId?, token? }
 
-const MAX_BODY_BYTES = 4_096;
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
+export const loader = ({ request }: LoaderFunctionArgs) =>
+  handleErrors(async () => {
+    const ctx = await requireProxy(request);
+    if (!ctx.customerId) return json({ designs: [], loggedIn: false });
+    const productId = toProductGid(new URL(request.url).searchParams.get("productId"));
+    const designs = await listCustomerDesigns(ctx.shop, ctx.customerId, productId ?? undefined);
+    return json({
+      loggedIn: true,
+      designs: designs.map((d) => ({
+        id: d.id,
+        productId: d.productId,
+        summary: d.summary,
+        status: d.status,
+        updatedAt: d.updatedAt.toISOString(),
+      })),
+    });
   });
 
-/** Liquid's product.id is numeric; the database stores Admin GraphQL GIDs. */
-export function toProductGid(raw: unknown): string | null {
-  const value = String(raw ?? "").trim();
-  if (/^\d+$/.test(value)) return `gid://shopify/Product/${value}`;
-  if (/^gid:\/\/shopify\/Product\/\d+$/.test(value)) return value;
-  return null;
-}
-
-function toVariantGid(raw: unknown): string | null {
-  const value = String(raw ?? "").trim();
-  return /^\d+$/.test(value) ? `gid://shopify/ProductVariant/${value}` : null;
-}
-
-export const loader = () => json({ error: "Method not allowed" }, 405);
-
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const { session } = await authenticate.public.appProxy(request);
-  const shop = session?.shop;
-  if (!shop) return json({ error: "App is not installed on this shop" }, 401);
-
-  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
-
-  const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) return json({ error: "Request too large" }, 413);
-
-  let body: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
-    body = parsed as Record<string, unknown>;
-  } catch {
-    return json({ error: "Invalid JSON" }, 400);
-  }
-
-  const productId = toProductGid(body.productId);
-  if (!productId) return json({ errors: { productId: "Unknown product." } }, 422);
-
-  const template = await getTemplateByProduct(shop, productId);
-  if (!template) return json({ error: "This product isn't customizable" }, 404);
-
-  const result = validateDesign(template, body);
-  if (!result.ok) return json({ errors: result.errors }, 422);
-
-  const design = await createDesign(shop, template.id, result.value, toVariantGid(body.variantId));
-  return json({ designId: design.id, properties: toLineItemProperties(result.value, design.id) }, 201);
-};
+export const action = ({ request }: ActionFunctionArgs) =>
+  handleErrors(async () => {
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const ctx = await requireProxy(request, { name: "design", max: 60, windowMs: 60_000 });
+    const body = await readJsonBody(request, 64 * 1024);
+    return json(await saveDesignFromStorefront(ctx, body), body.designId ? 200 : 201);
+  });

@@ -1,0 +1,104 @@
+import { randomBytes } from "node:crypto";
+import type { StoredFile } from "@prisma/client";
+import db from "../db.server";
+import { storage } from "../services/storage.server";
+import type { UploadInfo } from "../customizer/schema";
+
+export type FileKind = "upload" | "preview" | "print_png" | "print_pdf" | "mockup";
+
+const EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "application/pdf": "pdf",
+};
+
+/** Storage path: {shop}/{kind}/{yyyy-mm}/{random}.{ext}. Not derived from user input. */
+function storageKey(shop: string, kind: FileKind, mimeType: string) {
+  const shopPart = shop.toLowerCase().replace(/[^a-z0-9.-]/g, "-");
+  const month = new Date().toISOString().slice(0, 7);
+  return `${shopPart}/${kind}/${month}/${randomBytes(16).toString("hex")}.${EXT[mimeType] ?? "bin"}`;
+}
+
+export async function storeFile(input: {
+  shop: string;
+  kind: FileKind;
+  bytes: Buffer;
+  mimeType: string;
+  sha256: string;
+  width?: number;
+  height?: number;
+  designId?: string | null;
+  area?: string | null;
+}) {
+  const key = storageKey(input.shop, input.kind, input.mimeType);
+  await storage().put(key, input.bytes, input.mimeType);
+  try {
+    return await db.storedFile.create({
+      data: {
+        shop: input.shop,
+        kind: input.kind,
+        storageKey: key,
+        mimeType: input.mimeType,
+        bytes: input.bytes.length,
+        width: input.width ?? 0,
+        height: input.height ?? 0,
+        sha256: input.sha256,
+        designId: input.designId ?? null,
+        area: input.area ?? null,
+      },
+    });
+  } catch (err) {
+    await storage().delete(key).catch(() => {});
+    throw err;
+  }
+}
+
+export async function getFile(shop: string, id: string) {
+  return db.storedFile.findFirst({ where: { shop, id } });
+}
+
+export async function getFileById(id: string) {
+  return db.storedFile.findUnique({ where: { id } });
+}
+
+export async function readFileBytes(file: Pick<StoredFile, "storageKey">) {
+  return storage().get(file.storageKey);
+}
+
+/** Uploads of this shop by id, for design validation. Other shops' files never match. */
+export async function uploadInfoMap(shop: string, ids: string[]): Promise<Map<string, UploadInfo>> {
+  if (!ids.length) return new Map();
+  const rows = await db.storedFile.findMany({ where: { shop, kind: "upload", id: { in: ids } } });
+  return new Map(rows.map((r) => [r.id, { id: r.id, width: r.width, height: r.height }]));
+}
+
+export async function deleteFiles(where: { shop: string; designId?: string; kind?: FileKind; area?: string }) {
+  const rows = await db.storedFile.findMany({ where });
+  for (const row of rows) await storage().delete(row.storageKey);
+  await db.storedFile.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+  return rows.length;
+}
+
+export async function deleteAllShopFiles(shop: string) {
+  return deleteFiles({ shop });
+}
+
+/** Attaches uploads used by a design to it, so they share its lifecycle. */
+export async function attachUploads(shop: string, designId: string, uploadIds: string[]) {
+  if (!uploadIds.length) return;
+  await db.storedFile.updateMany({
+    where: { shop, kind: "upload", id: { in: uploadIds }, designId: null },
+    data: { designId },
+  });
+}
+
+/** Uploads never used in a design, older than the cutoff. */
+export async function deleteOrphanUploads(olderThan: Date) {
+  const rows = await db.storedFile.findMany({
+    where: { kind: "upload", designId: null, createdAt: { lt: olderThan } },
+    take: 500,
+  });
+  for (const row of rows) await storage().delete(row.storageKey);
+  await db.storedFile.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+  return rows.length;
+}

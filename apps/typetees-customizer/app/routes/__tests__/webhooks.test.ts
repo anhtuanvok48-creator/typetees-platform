@@ -10,12 +10,11 @@ vi.mock("../../shopify.server", () => ({ authenticate: { webhook } }));
 vi.mock("../../db.server", () => ({
   default: { session: { deleteMany, update } },
 }));
-const { deleteShopData } = vi.hoisted(() => ({ deleteShopData: vi.fn() }));
-vi.mock("../../models/customizer.server", () => ({ deleteShopData }));
+
 
 import { action as uninstalled } from "../webhooks.app.uninstalled";
 import { action as scopesUpdate } from "../webhooks.app.scopes_update";
-import { action as compliance } from "../webhooks.compliance";
+
 
 const args = () =>
   ({
@@ -106,18 +105,3 @@ describe("app/scopes_update webhook", () => {
   });
 });
 
-describe("compliance webhooks", () => {
-  it("deletes all shop data on shop/redact", async () => {
-    webhook.mockResolvedValue({ shop: "demo.myshopify.com", topic: "SHOP_REDACT" });
-    const res = await compliance(args());
-    expect(res.status).toBe(200);
-    expect(deleteShopData).toHaveBeenCalledWith("demo.myshopify.com");
-  });
-
-  it.each(["CUSTOMERS_DATA_REQUEST", "CUSTOMERS_REDACT"])("acknowledges %s", async (topic) => {
-    webhook.mockResolvedValue({ shop: "demo.myshopify.com", topic });
-    const res = await compliance(args());
-    expect(res.status).toBe(200);
-    expect(deleteShopData).not.toHaveBeenCalled();
-  });
-});

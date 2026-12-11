@@ -33,18 +33,17 @@ model Session {
   refreshTokenExpires DateTime?
 }
 
-// A product that customers can personalize, and the options they may choose from.
-// fonts, colors and printAreas are JSON-encoded string arrays (SQLite has no array type).
+// A product that customers can personalize. `config` is a JSON TemplateConfig
+// (see app/customizer/schema.ts); it is also mirrored to the product's
+// $app:customizer metafield for the storefront.
 model CustomizerTemplate {
   id            String   @id @default(cuid())
   shop          String
   productId     String // Admin GraphQL GID, e.g. gid://shopify/Product/123
   productTitle  String
+  productHandle String   @default("")
   enabled       Boolean  @default(true)
-  printAreas    String   @default("[]")
-  fonts         String   @default("[]")
-  colors        String   @default("[]")
-  maxTextLength Int      @default(30)
+  config        String   @default("{}")
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   designs       Design[]
@@ -52,19 +51,73 @@ model CustomizerTemplate {
   @@unique([shop, productId])
 }
 
-// A customer's personalization, saved when they add a customized product to the cart.
+// A customer's design. `document` is a JSON DesignDocument.
+// Lifecycle: draft -> ordered (linked to an order line) -> printed / cancelled.
 model Design {
-  id         String             @id @default(cuid())
-  shop       String
-  templateId String
-  template   CustomizerTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  variantId  String?
-  printArea  String
-  text       String
-  font       String
-  color      String
-  createdAt  DateTime           @default(now())
+  id          String             @id @default(cuid())
+  shop        String
+  templateId  String
+  template    CustomizerTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  productId   String
+  variantId   String?
+  document    String
+  summary     String             @default("")
+  // Secret the storefront holds to reopen or edit an anonymous design.
+  accessToken String             @unique
+  customerId  String?
+  status      String             @default("draft")
+  orderId     String?
+  orderName   String?
+  lineItemId  String?
+  orderedAt   DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  files       StoredFile[]
 
-  @@index([shop])
+  @@index([shop, status])
+  @@index([shop, customerId])
+  @@index([shop, orderId])
   @@index([templateId])
+}
+
+// Any file the app stores: customer uploads, previews, print files.
+// Bytes live in the storage backend under `storageKey`; never served publicly
+// without a signature or an authenticated admin session.
+model StoredFile {
+  id         String   @id @default(cuid())
+  shop       String
+  kind       String // upload | preview | print_png | print_pdf | mockup
+  storageKey String   @unique
+  mimeType   String
+  bytes      Int
+  width      Int      @default(0)
+  height     Int      @default(0)
+  sha256     String
+  area       String?
+  designId   String?
+  design     Design?  @relation(fields: [designId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@index([shop, kind])
+  @@index([designId])
+}
+
+// Durable background work (print file generation, cleanups). Processed by the
+// in-app worker; safe to retry.
+model Job {
+  id          String    @id @default(cuid())
+  shop        String
+  type        String
+  payload     String    @default("{}")
+  status      String    @default("queued") // queued | running | done | failed
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  runAt       DateTime  @default(now())
+  lockedAt    DateTime?
+  lastError   String?
+  dedupeKey   String?   @unique
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, runAt])
 }
