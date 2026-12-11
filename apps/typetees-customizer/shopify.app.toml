@@ -9,6 +9,14 @@ name = "typetees-customizer"
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
 scopes = "write_products"
 
+# Customizer settings per product, written by the app and read by the theme block.
+[product.metafields.app.customizer]
+type = "json"
+name = "Typetees customizer settings"
+description = "Print areas, fonts, colors and text limit for the product customizer"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+
 [webhooks]
 api_version = "2027-01"
 
