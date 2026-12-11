@@ -89,7 +89,10 @@ export function renderLayers(area: PrintArea, layers: Layer[], opts: RenderOptio
     })
     .join("");
   const guides = opts.guides
-    ? `<rect x="0.5" y="0.5" width="${fmt(W - 1)}" height="${fmt(H - 1)}" fill="none" stroke="#0B7A3E" stroke-opacity="0.7" stroke-dasharray="6 4"/>`
+    ? // Light + dark dashes stay visible on any garment color.
+      `<g class="tt-guides" fill="none" pointer-events="none">` +
+      `<rect x="1" y="1" width="${fmt(W - 2)}" height="${fmt(H - 2)}" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="2"/>` +
+      `<rect x="1" y="1" width="${fmt(W - 2)}" height="${fmt(H - 2)}" stroke="#13201A" stroke-opacity="0.75" stroke-width="2" stroke-dasharray="8 6"/></g>`
     : "";
   return (
     `<defs><clipPath id="${clipId}"><rect width="${fmt(W)}" height="${fmt(H)}"/></clipPath></defs>` +

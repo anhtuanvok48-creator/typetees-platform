@@ -2,7 +2,7 @@
   "name": "typetees-customizer",
   "private": true,
   "scripts": {
-    "build": "react-router build",
+    "build": "npm run build:storefront && react-router build",
     "dev": "shopify app dev",
     "config:link": "shopify app config link",
     "generate": "shopify app generate",
@@ -19,7 +19,8 @@
     "vite": "vite",
     "typecheck": "react-router typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:storefront": "esbuild storefront/customizer/main.ts --bundle --minify --format=iife --target=es2020 --legal-comments=none --outfile=extensions/customizer-block/assets/customizer.js"
   },
   "type": "module",
   "engines": {

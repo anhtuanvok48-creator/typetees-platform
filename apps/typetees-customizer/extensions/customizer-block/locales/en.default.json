@@ -1,9 +1,25 @@
 {
   "customizer": {
-    "preview_placeholder": "Your text",
-    "text_label": "Your text",
-    "print_area_label": "Print area",
-    "font_label": "Font",
-    "color_label": "Text color"
+    "loading": "Loading the customizer…",
+    "noscript": "Turn on JavaScript to personalize this product.",
+    "not_configured": "Typetees customizer: this product isn't set up for customization yet. Add it in the Typetees app.",
+    "add_text": "Add text",
+    "upload": "Upload image",
+    "preview": "Preview",
+    "save": "Save design",
+    "my_designs": "My designs",
+    "default_text": "Your text",
+    "text": "Text",
+    "font": "Font",
+    "color": "Color",
+    "size": "Size",
+    "align": "Alignment",
+    "rotate": "Rotate",
+    "center": "Center",
+    "remove": "Remove",
+    "saving": "Saving your design…",
+    "uploading": "Uploading…",
+    "restored": "We restored your last design.",
+    "preview_title": "Your design"
   }
 }

@@ -1,0 +1,244 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { initCustomizers } from "../main";
+import { defaultTemplateConfig, toStorefrontConfig } from "../../../app/customizer/schema";
+
+type FetchCall = [string, RequestInit];
+
+function mount(over: (c: ReturnType<typeof defaultTemplateConfig>) => void = () => {}, loggedIn = false) {
+  const config = defaultTemplateConfig();
+  over(config);
+  document.body.innerHTML = `
+    <form id="pf" action="/cart/add" method="post">
+      <select name="id"><option value="7" selected>M</option><option value="8">L</option></select>
+      <div data-typetees-customizer data-product-id="42" data-variant-id="7" data-proxy-base="/apps/typetees" data-logged-in="${loggedIn}" data-product-image="https://cdn.shopify.com/tee.png">
+        <script type="application/json" data-config>${JSON.stringify(toStorefrontConfig(config))}</script>
+        <script type="application/json" data-variant-images>{"7":"https://cdn.shopify.com/green.png","8":"https://cdn.shopify.com/white.png"}</script>
+        <div data-mount></div>
+      </div>
+      <button type="submit">Add to cart</button>
+    </form>`;
+  const form = document.querySelector("form")!;
+  const submitted: FormData[] = [];
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitted.push(new FormData(form));
+  });
+  initCustomizers();
+  const q = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+  return { form, submitted, q, root: q<HTMLElement>(".tt") };
+}
+
+const ok = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
+const flush = async () => {
+  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+};
+const buttonByText = (text: string) => [...document.querySelectorAll("button, label")].find((b) => b.textContent === text) as HTMLElement;
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+describe("storefront customizer", () => {
+  it("renders area tabs, the variant mockup and an empty hint", () => {
+    const { q } = mount();
+    expect([...document.querySelectorAll(".tt-tab")].map((t) => t.textContent)).toEqual(["Front", "Back"]);
+    expect(q<HTMLImageElement>(".tt-stage__photo").src).toContain("green.png");
+    expect(q(".tt-layers__empty").textContent).toMatch(/Add text or upload an image/);
+  });
+
+  it("adds a text layer, renders it in the preview and edits it live", () => {
+    const { q } = mount();
+    buttonByText("Add text").click();
+    expect(q(".tt-stage__print text")?.textContent).toBe("Your text");
+    const ta = q<HTMLTextAreaElement>(".tt-props textarea");
+    ta.value = "Team\nGreen";
+    ta.dispatchEvent(new Event("input"));
+    expect(document.querySelectorAll(".tt-stage__print tspan")).toHaveLength(2);
+    expect(q(".tt-counter").textContent).toBe("9/40");
+  });
+
+  it("switches the mockup when the variant changes", () => {
+    const { q } = mount();
+    const select = q<HTMLSelectElement>('select[name="id"]');
+    select.value = "8";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(q<HTMLImageElement>(".tt-stage__photo").src).toContain("white.png");
+  });
+
+  it("blocks add to cart without a design when one is required", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { form, submitted, q } = mount();
+    form.requestSubmit();
+    await flush();
+    expect(submitted).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(q(".tt-error").textContent).toMatch(/Add text or an image/);
+  });
+
+  it("lets a blank product through when designs are optional", async () => {
+    const { form, submitted } = mount((c) => (c.requireDesign = false));
+    form.requestSubmit();
+    await flush();
+    expect(submitted).toHaveLength(1);
+    expect(submitted[0].get("properties[_design_id]")).toBeNull();
+  });
+
+  it("saves the design, then adds to cart with the design id and summary", async () => {
+    const fetchMock = vi.fn((url: string, init: RequestInit) => {
+      void url;
+      void init;
+      return ok({ designId: "cdesign00000000001", token: "tok", summary: "Front: “Your text”", properties: {} }, 201);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { form, submitted } = mount();
+    buttonByText("Add text").click();
+    form.requestSubmit();
+    await flush();
+    const [url, init] = fetchMock.mock.calls[0] as unknown as FetchCall;
+    expect(url).toBe("/apps/typetees/designs");
+    const body = JSON.parse(init.body as string);
+    expect(body).toMatchObject({ productId: "42", variantId: "7", design: { areas: { front: [{ type: "text", text: "Your text", font: "Inter" }] } } });
+    expect(submitted).toHaveLength(1);
+    expect(submitted[0].get("properties[_design_id]")).toBe("cdesign00000000001");
+    expect(submitted[0].get("properties[Design]")).toBe("Front: “Your text”");
+    expect(JSON.parse(localStorage.getItem("typetees:design:42")!)).toEqual({ id: "cdesign00000000001", token: "tok" });
+
+    // A second add to cart without changes doesn't save again.
+    form.requestSubmit();
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(submitted).toHaveLength(2);
+  });
+
+  it("re-saves after edits and doesn't submit stale properties", async () => {
+    let n = 0;
+    const fetchMock = vi.fn(() => ok({ designId: "cdesign00000000001", token: "tok", summary: `v${++n}`, properties: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { form, submitted, q } = mount();
+    buttonByText("Add text").click();
+    form.requestSubmit();
+    await flush();
+    const ta = q<HTMLTextAreaElement>(".tt-props textarea");
+    ta.value = "Changed";
+    ta.dispatchEvent(new Event("input"));
+    expect(q<HTMLInputElement>('input[name="properties[_design_id]"]').disabled).toBe(true);
+    form.requestSubmit();
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const second = JSON.parse((fetchMock.mock.calls[1] as unknown as FetchCall)[1].body as string);
+    expect(second).toMatchObject({ designId: "cdesign00000000001", token: "tok" });
+    expect(submitted.at(-1)!.get("properties[Design]")).toBe("v2");
+  });
+
+  it("shows server validation errors and doesn't add to cart", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => ok({ errors: { "areas.front.0.text": "Keep it short." } }, 422)));
+    const { form, submitted, q } = mount();
+    buttonByText("Add text").click();
+    form.requestSubmit();
+    await flush();
+    expect(submitted).toHaveLength(0);
+    expect(q(".tt-error").textContent).toContain("Keep it short.");
+  });
+
+  it("shows a network error and recovers on retry", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockImplementation(() => ok({ designId: "cdesign00000000001", token: "t", summary: "s", properties: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { form, submitted, q } = mount();
+    buttonByText("Add text").click();
+    form.requestSubmit();
+    await flush();
+    expect(q(".tt-error").textContent).toMatch(/Couldn't reach the store/);
+    expect(submitted).toHaveLength(0);
+    form.requestSubmit();
+    await flush();
+    expect(submitted).toHaveLength(1);
+  });
+
+  it("saves as a new design when the previous one was already ordered (409)", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => ok({ designId: "cdesign00000000001", token: "t1", summary: "s", properties: {} }))
+      .mockImplementationOnce(() => ok({ error: "locked" }, 409))
+      .mockImplementationOnce(() => ok({ designId: "cdesign00000000002", token: "t2", summary: "s2", properties: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { form, submitted, q } = mount();
+    buttonByText("Add text").click();
+    form.requestSubmit();
+    await flush();
+    const ta = q<HTMLTextAreaElement>(".tt-props textarea");
+    ta.value = "New";
+    ta.dispatchEvent(new Event("input"));
+    form.requestSubmit();
+    await flush();
+    const third = JSON.parse((fetchMock.mock.calls[2] as unknown as FetchCall)[1].body as string);
+    expect(third.designId).toBeUndefined();
+    expect(submitted.at(-1)!.get("properties[_design_id]")).toBe("cdesign00000000002");
+  });
+
+  it("uploads an image and adds it as a layer sized for print quality", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => ok({ uploadId: "cupload0000000000001", width: 1800, height: 900, url: "https://app.test/files/x" }, 201)));
+    const { q } = mount();
+    const input = q<HTMLInputElement>('input[type="file"]');
+    const file = new File([new Uint8Array([1, 2, 3])], "logo.png", { type: "image/png" });
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    input.dispatchEvent(new Event("change"));
+    await flush();
+    const img = q<SVGImageElement>(".tt-stage__print image");
+    expect(img.getAttribute("href")).toBe("https://app.test/files/x");
+    // 1800px / (150 DPI * 12in) = 1.0 → capped at 0.6 of the area width
+    expect(Number(img.getAttribute("width"))).toBe(600);
+    expect(q(".tt-quality").getAttribute("data-level")).toBe("great");
+  });
+
+  it("rejects files that are too large or not images before uploading", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { q } = mount((c) => (c.images.maxFileMb = 1));
+    const input = q<HTMLInputElement>('input[type="file"]');
+    Object.defineProperty(input, "files", { value: [new File([new Uint8Array(2 * 1024 * 1024)], "big.png", { type: "image/png" })], configurable: true });
+    input.dispatchEvent(new Event("change"));
+    await flush();
+    expect(q(".tt-error").textContent).toMatch(/larger than 1 MB/);
+    Object.defineProperty(input, "files", { value: [new File(["<svg/>"], "x.svg", { type: "image/svg+xml" })], configurable: true });
+    input.dispatchEvent(new Event("change"));
+    await flush();
+    expect(q(".tt-error").textContent).toMatch(/PNG, JPEG or WebP/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("restores the last design from this device", async () => {
+    localStorage.setItem("typetees:design:42", JSON.stringify({ id: "cdesign00000000009", token: "tok" }));
+    vi.stubGlobal("fetch", vi.fn(() => ok({
+      id: "cdesign00000000009", token: "tok", productId: "gid://shopify/Product/42", variantId: null, status: "draft", editable: true, summary: "Back: “Hi”",
+      document: { version: 1, areas: { back: [{ id: "a", type: "text", text: "Hi", font: "Inter", color: "#000000", sizePt: 40, align: "center", x: 0.5, y: 0.5, rotation: 0 }] } },
+      uploads: {},
+    })));
+    const { q } = mount();
+    await flush();
+    expect(q(".tt-status").textContent).toMatch(/restored/);
+    expect(q('.tt-tab:nth-child(2) .tt-tab__count').textContent).toBe("1");
+    expect(q<HTMLInputElement>('input[name="properties[_design_id]"]').value).toBe("cdesign00000000009");
+  });
+
+  it("moves the selected layer with arrow keys and removes it with Delete", () => {
+    const { q } = mount();
+    buttonByText("Add text").click();
+    const stage = q<HTMLElement>(".tt-stage");
+    stage.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(q(".tt-stage__print tspan").getAttribute("x")).toBe("510");
+    stage.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    expect(document.querySelector(".tt-stage__print text")).toBeNull();
+  });
+
+  it("enforces per-area text layer limits in the toolbar", () => {
+    mount((c) => (c.text.maxLayersPerArea = 1));
+    buttonByText("Add text").click();
+    expect((buttonByText("Add text") as HTMLButtonElement).disabled).toBe(true);
+  });
+});

@@ -19,7 +19,12 @@ module.exports = {
     commonjs: true,
     es6: true,
   },
-  ignorePatterns: ["!**/.server", "!**/.client"],
+  ignorePatterns: [
+    "!**/.server",
+    "!**/.client",
+    // Built storefront bundle (source lives in storefront/).
+    "extensions/customizer-block/assets/customizer.js",
+  ],
 
   // Base config
   extends: ["eslint:recommended"],

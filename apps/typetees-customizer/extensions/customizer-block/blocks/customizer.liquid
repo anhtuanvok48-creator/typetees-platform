@@ -1,80 +1,76 @@
 {%- liquid
   assign config = product.metafields['$app'].customizer.value
-  assign field_id = 'typetees-' | append: block.id
+  assign variant = product.selected_or_first_available_variant
+  assign proxy_base = routes.root_url | append: '/apps/typetees' | replace: '//', '/'
 -%}
 
 {%- if config and config.enabled -%}
   <div
-    class="typetees-customizer"
+    class="tt-host"
     data-typetees-customizer
     data-product-id="{{ product.id }}"
-    data-proxy-url="{{ block.settings.proxy_path | escape }}"
+    data-variant-id="{{ variant.id }}"
+    data-product-image="{% if product.featured_image %}{{ product.featured_image | image_url: width: 1200 }}{% endif %}"
+    data-proxy-base="{{ proxy_base }}"
+    data-logged-in="{% if customer %}true{% else %}false{% endif %}"
+    style="--tt-accent: {{ block.settings.accent_color }};"
     {{ block.shopify_attributes }}
   >
     {%- if block.settings.heading != blank -%}
-      <p class="typetees-customizer__heading">{{ block.settings.heading | escape }}</p>
+      <h2 class="tt-heading">{{ block.settings.heading | escape }}</h2>
+    {%- endif -%}
+    {%- if block.settings.subheading != blank -%}
+      <p class="tt-subheading">{{ block.settings.subheading | escape }}</p>
     {%- endif -%}
 
-    <div
-      class="typetees-customizer__preview"
-      data-preview
-      style="font-family: '{{ config.fonts.first | escape }}', sans-serif; color: {{ config.colors.first | escape }};"
-      aria-hidden="true"
-    >
-      {{- 'customizer.preview_placeholder' | t -}}
-    </div>
-
-    <label class="typetees-customizer__field" for="{{ field_id }}-text">
-      <span>{{ 'customizer.text_label' | t }}</span>
-      <input
-        id="{{ field_id }}-text"
-        type="text"
-        name="properties[Custom text]"
-        maxlength="{{ config.maxTextLength | escape }}"
-        data-text
-        required
-        autocomplete="off"
-      >
-      <small data-counter>0/{{ config.maxTextLength | escape }}</small>
-    </label>
-
-    <label class="typetees-customizer__field" for="{{ field_id }}-area">
-      <span>{{ 'customizer.print_area_label' | t }}</span>
-      <select id="{{ field_id }}-area" name="properties[Print area]" data-print-area>
-        {%- for area in config.printAreas -%}
-          <option value="{{ area | escape }}">{{ area | escape }}</option>
-        {%- endfor -%}
-      </select>
-    </label>
-
-    <label class="typetees-customizer__field" for="{{ field_id }}-font">
-      <span>{{ 'customizer.font_label' | t }}</span>
-      <select id="{{ field_id }}-font" name="properties[Font]" data-font>
-        {%- for font in config.fonts -%}
-          <option value="{{ font | escape }}">{{ font | escape }}</option>
-        {%- endfor -%}
-      </select>
-    </label>
-
-    <fieldset class="typetees-customizer__field typetees-customizer__colors">
-      <legend>{{ 'customizer.color_label' | t }}</legend>
-      {%- for color in config.colors -%}
-        <label class="typetees-customizer__swatch" style="--swatch: {{ color | escape }};">
-          <input
-            type="radio"
-            name="properties[Color]"
-            value="{{ color | escape }}"
-            data-color
-            {% if forloop.first %}checked{% endif %}
-          >
-          <span class="visually-hidden">{{ color | escape }}</span>
-        </label>
+    <script type="application/json" data-config>{{ config | json }}</script>
+    <script type="application/json" data-variant-images>
+      {
+      {%- for v in product.variants -%}
+        {%- if v.featured_image -%}
+          {{ v.id | json }}: {{ v.featured_image | image_url: width: 1200 | json }}
+        {%- else -%}
+          {{ v.id | json }}: ""
+        {%- endif -%}
+        {%- unless forloop.last -%},{%- endunless -%}
       {%- endfor -%}
-    </fieldset>
+      }
+    </script>
+    <script type="application/json" data-strings>
+      {
+        "add_text": {{ 'customizer.add_text' | t | json }},
+        "upload": {{ 'customizer.upload' | t | json }},
+        "preview": {{ 'customizer.preview' | t | json }},
+        "save": {{ 'customizer.save' | t | json }},
+        "my_designs": {{ 'customizer.my_designs' | t | json }},
+        "default_text": {{ 'customizer.default_text' | t | json }},
+        "text": {{ 'customizer.text' | t | json }},
+        "font": {{ 'customizer.font' | t | json }},
+        "color": {{ 'customizer.color' | t | json }},
+        "size": {{ 'customizer.size' | t | json }},
+        "align": {{ 'customizer.align' | t | json }},
+        "rotate": {{ 'customizer.rotate' | t | json }},
+        "center": {{ 'customizer.center' | t | json }},
+        "remove": {{ 'customizer.remove' | t | json }},
+        "saving": {{ 'customizer.saving' | t | json }},
+        "uploading": {{ 'customizer.uploading' | t | json }},
+        "restored": {{ 'customizer.restored' | t | json }},
+        "preview_title": {{ 'customizer.preview_title' | t | json }}
+      }
+    </script>
 
-    <input type="hidden" name="properties[_design_id]" value="" data-design-id disabled>
-    <p class="typetees-customizer__error" data-error role="alert" hidden></p>
+    {%- comment -%}
+      Loaded with defer only on pages that show the customizer (~10 KB gzipped).
+    {%- endcomment -%}
+    <script src="{{ 'customizer.js' | asset_url }}" defer="defer"></script>
+
+    <div data-mount class="tt-mount">
+      <p class="tt-loading">{{ 'customizer.loading' | t }}</p>
+      <noscript>{{ 'customizer.noscript' | t }}</noscript>
+    </div>
   </div>
+{%- elsif request.design_mode -%}
+  <p class="tt-editor-note">{{ 'customizer.not_configured' | t }}</p>
 {%- endif -%}
 
 {% schema %}
@@ -82,22 +78,11 @@
   "name": "Typetees customizer",
   "target": "section",
   "enabled_on": { "templates": ["product"] },
-  "javascript": "customizer.js",
   "stylesheet": "customizer.css",
   "settings": [
-    {
-      "type": "text",
-      "id": "heading",
-      "label": "Heading",
-      "default": "Personalize it"
-    },
-    {
-      "type": "text",
-      "id": "proxy_path",
-      "label": "Design save URL",
-      "info": "App proxy path that saves designs. Leave as is unless you changed the app proxy.",
-      "default": "/apps/typetees/designs"
-    }
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Make it yours" },
+    { "type": "text", "id": "subheading", "label": "Subheading", "default": "Add your text or upload an image, then drag to position it." },
+    { "type": "color", "id": "accent_color", "label": "Accent color", "default": "#0B7A3E" }
   ]
 }
 {% endschema %}
