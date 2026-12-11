@@ -11,6 +11,7 @@ import {
   NoSuchKey,
   PutObjectCommand,
   S3Client,
+  type S3ClientConfig,
 } from "@aws-sdk/client-s3";
 
 export interface StorageBackend {
@@ -96,27 +97,36 @@ export class S3Storage implements StorageBackend {
 
 let instance: StorageBackend | null = null;
 
-/** Picks the backend from env. S3 when S3_BUCKET is set, else local disk. */
+/**
+ * S3 client settings from env. Cloudflare R2: set R2_ACCOUNT_ID (the endpoint
+ * is derived) or S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com, with
+ * region "auto". Checksums are only sent when an operation requires them, which
+ * keeps newer AWS SDKs compatible with R2 and other S3-compatible stores.
+ */
+export function s3ClientConfig(env: NodeJS.ProcessEnv = process.env): S3ClientConfig {
+  const endpoint =
+    env.S3_ENDPOINT || (env.R2_ACCOUNT_ID ? `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : undefined);
+  return {
+    region: env.S3_REGION || "auto",
+    endpoint,
+    forcePathStyle: env.S3_FORCE_PATH_STYLE === "true",
+    credentials:
+      env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY
+        ? { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY }
+        : undefined,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
+    maxAttempts: 4,
+  };
+}
+
+/** Picks the backend from env. S3/R2 when S3_BUCKET is set, else local disk. */
 export function storage(): StorageBackend {
   if (instance) return instance;
   const bucket = process.env.S3_BUCKET;
-  if (bucket) {
-    instance = new S3Storage(
-      new S3Client({
-        region: process.env.S3_REGION || "auto",
-        endpoint: process.env.S3_ENDPOINT || undefined,
-        forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
-        credentials:
-          process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
-            ? { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY }
-            : undefined,
-      }),
-      bucket,
-      process.env.S3_PREFIX,
-    );
-  } else {
-    instance = new LocalDiskStorage(process.env.STORAGE_DIR || path.resolve("storage"));
-  }
+  instance = bucket
+    ? new S3Storage(new S3Client(s3ClientConfig()), bucket, process.env.S3_PREFIX)
+    : new LocalDiskStorage(process.env.STORAGE_DIR || path.resolve("storage"));
   return instance;
 }
 

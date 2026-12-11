@@ -1,0 +1,82 @@
+# PRODUCTION Typetees customizer app: a custom app installed only on the
+# Typetees store (5nam01-r0.myshopify.com). Separate from shopify.app.toml,
+# which is the development app on typetees-development.myshopify.com.
+#
+# Before the first deploy (needs Ryan's approval, see docs/DEPLOYMENT.md):
+#   1. Create the production app in the Shopify Dev Dashboard and put its
+#      Client ID below.
+#   2. Replace every typetees-production.invalid with the Railway web URL
+#      (or the custom domain). .invalid can never resolve, so nothing can go
+#      live by accident.
+#   3. shopify app deploy --config production
+#
+# Every other section must stay identical to shopify.app.toml; a test checks this.
+
+client_id = "REPLACE_WITH_PRODUCTION_CLIENT_ID"
+application_url = "https://typetees-production.invalid"
+embedded = true
+name = "Typetees Customizer"
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "write_products,write_orders,read_orders,write_app_proxy"
+
+# Customizer settings per product, written by the app and read by the theme block.
+[product.metafields.app.customizer]
+type = "json"
+name = "Typetees customizer settings"
+description = "Print areas, fonts, colors and text limit for the product customizer"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+
+# Designs and print files linked to an order, written by the app after rendering.
+[order.metafields.app.print_files]
+type = "json"
+name = "Typetees print files"
+description = "Customer designs on this order and their generated print files"
+access.admin = "merchant_read"
+
+[webhooks]
+api_version = "2026-07"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = [ "app/uninstalled" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/scopes_update"
+  topics = [ "app/scopes_update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/create"
+  topics = [ "orders/create" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/cancelled"
+  topics = [ "orders/cancelled" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/refunds/create"
+  topics = [ "refunds/create" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/compliance"
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+
+# Storefront -> app: https://{shop}/apps/typetees/* is proxied to {application_url}/proxy/*
+[app_proxy]
+url = "/proxy"
+prefix = "apps"
+subpath = "typetees"
+
+[auth]
+redirect_urls = [
+  "https://typetees-production.invalid/auth/callback",
+  "https://typetees-production.invalid/auth/shopify/callback",
+  "https://typetees-production.invalid/api/auth/callback",
+]
+
+[build]
+include_config_on_deploy = true
+# Never rewrite production URLs from `shopify app dev`.
+automatically_update_urls_on_dev = false

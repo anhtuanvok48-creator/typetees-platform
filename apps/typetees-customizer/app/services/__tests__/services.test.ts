@@ -4,9 +4,10 @@ import path from "node:path";
 import sharp from "sharp";
 import { afterAll, describe, expect, it } from "vitest";
 import { ImageError, normalizeUpload } from "../images.server";
-import { assertSafeKey, LocalDiskStorage } from "../storage.server";
+import { assertSafeKey, LocalDiskStorage, S3Storage, s3ClientConfig } from "../storage.server";
 import { signFile, verifyFileSignature } from "../signing.server";
 import { productionConfigIssues } from "../config.server";
+import { checkHealth } from "../health.server";
 
 process.env.FILE_SIGNING_SECRET = "test-secret";
 
@@ -105,7 +106,66 @@ describe("production config check", () => {
       S3_BUCKET: "b",
       S3_ACCESS_KEY_ID: "a",
       S3_SECRET_ACCESS_KEY: "s",
+      R2_ACCOUNT_ID: "acct",
+      DATABASE_URL: "postgresql://u:p@postgres.railway.internal:5432/railway",
     });
-    expect(issues.filter((i) => i.level === "error")).toEqual([]);
+    expect(issues).toEqual([]);
+  });
+
+  it("requires Postgres, real file storage and complete R2 credentials", () => {
+    const base = { NODE_ENV: "production", SHOPIFY_API_KEY: "k", SHOPIFY_API_SECRET: "s", SHOPIFY_APP_URL: "https://app.typetees.com", FILE_SIGNING_SECRET: "x".repeat(48) };
+    const errors = (env: Record<string, string>) =>
+      productionConfigIssues({ ...base, ...env }).filter((i) => i.level === "error").map((i) => i.message);
+    expect(errors({}).join(" ")).toMatch(/No file storage.*DATABASE_URL is not set/);
+    expect(errors({ DATABASE_URL: "file:dev.sqlite", STORAGE_DIR: "/data" })).toEqual(["DATABASE_URL must be a PostgreSQL URL."]);
+    expect(errors({ DATABASE_URL: "postgresql://u@localhost:5432/x", STORAGE_DIR: "/data" })[0]).toMatch(/localhost/);
+    expect(errors({ DATABASE_URL: "postgresql://u@db/x", S3_BUCKET: "b" })[0]).toMatch(/without S3_ACCESS_KEY_ID/);
+  });
+
+  it("warns when the Railway web service also runs the worker", () => {
+    const issues = productionConfigIssues({ NODE_ENV: "production", RAILWAY_SERVICE_NAME: "web" });
+    expect(issues.some((i) => i.message.includes("WORKER_ENABLED=false"))).toBe(true);
+    expect(productionConfigIssues({ NODE_ENV: "production", RAILWAY_SERVICE_NAME: "worker" }).some((i) => i.message.includes("WORKER_ENABLED"))).toBe(false);
+  });
+});
+
+describe("Cloudflare R2 client settings", () => {
+  it("derives the R2 endpoint from the account id and keeps checksums R2-compatible", () => {
+    const c = s3ClientConfig({ R2_ACCOUNT_ID: "abc123", S3_ACCESS_KEY_ID: "id", S3_SECRET_ACCESS_KEY: "secret" });
+    expect(c.endpoint).toBe("https://abc123.r2.cloudflarestorage.com");
+    expect(c.region).toBe("auto");
+    expect(c.requestChecksumCalculation).toBe("WHEN_REQUIRED");
+    expect(c.responseChecksumValidation).toBe("WHEN_REQUIRED");
+    expect(c.credentials).toEqual({ accessKeyId: "id", secretAccessKey: "secret" });
+  });
+
+  it("lets an explicit S3_ENDPOINT win, and uses no static credentials when none are set", () => {
+    const c = s3ClientConfig({ R2_ACCOUNT_ID: "abc", S3_ENDPOINT: "https://minio.local", S3_FORCE_PATH_STYLE: "true" });
+    expect(c.endpoint).toBe("https://minio.local");
+    expect(c.forcePathStyle).toBe(true);
+    expect(c.credentials).toBeUndefined();
+  });
+
+  it("sends private, prefixed objects with the right key and content type", async () => {
+    const sent: { name: string; input: Record<string, unknown> }[] = [];
+    const client = { send: async (cmd: { constructor: { name: string }; input: Record<string, unknown> }) => { sent.push({ name: cmd.constructor.name, input: cmd.input }); return {}; } };
+    const s3 = new S3Storage(client as never, "typetees-prod", "files/");
+    await s3.put("shop/print/a.png", Buffer.from("x"), "image/png");
+    await s3.delete("shop/print/a.png");
+    expect(sent[0]).toMatchObject({ name: "PutObjectCommand", input: { Bucket: "typetees-prod", Key: "files/shop/print/a.png", ContentType: "image/png" } });
+    expect(sent[0].input.ACL).toBeUndefined();
+    expect(sent[1]).toMatchObject({ name: "DeleteObjectCommand", input: { Key: "files/shop/print/a.png" } });
+    await expect(s3.put("../escape", Buffer.from("x"), "image/png")).rejects.toThrow(/Unsafe/);
+  });
+});
+
+describe("health check", () => {
+  it("is ok when the database answers and 503-worthy when it doesn't or hangs", async () => {
+    const ok = await checkHealth({ $queryRaw: (async () => [1]) as never }, "s3");
+    expect(ok).toMatchObject({ ok: true, database: "ok", storage: "s3" });
+    const down = await checkHealth({ $queryRaw: (async () => { throw new Error("ECONNREFUSED"); }) as never }, "s3");
+    expect(down).toMatchObject({ ok: false, database: "error" });
+    const hung = await checkHealth({ $queryRaw: (() => new Promise(() => {})) as never }, "s3", 50);
+    expect(hung.ok).toBe(false);
   });
 });

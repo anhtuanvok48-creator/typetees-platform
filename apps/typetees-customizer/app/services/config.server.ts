@@ -18,7 +18,7 @@ export function productionConfigIssues(env: NodeJS.ProcessEnv = process.env): Co
   need("SHOPIFY_APP_URL", "OAuth redirects and file links will be wrong.");
 
   const appUrl = env.SHOPIFY_APP_URL ?? "";
-  if (/trycloudflare\.com|ngrok|localhost|127\.0\.0\.1|example\.com/i.test(appUrl)) {
+  if (/trycloudflare\.com|ngrok|localhost|127\.0\.0\.1|example\.com|\.invalid\b/i.test(appUrl)) {
     issues.push({ level: "error", message: `SHOPIFY_APP_URL (${appUrl}) is a development or placeholder address.` });
   }
   if (!env.FILE_SIGNING_SECRET) {
@@ -27,13 +27,28 @@ export function productionConfigIssues(env: NodeJS.ProcessEnv = process.env): Co
     issues.push({ level: "error", message: "FILE_SIGNING_SECRET is shorter than 32 characters." });
   }
   if (!env.S3_BUCKET && !env.STORAGE_DIR) {
-    issues.push({ level: "warn", message: "Files are stored in ./storage. Set S3_BUCKET, or STORAGE_DIR on a persistent volume." });
+    issues.push({ level: "error", message: "No file storage: set S3_BUCKET (Cloudflare R2), or STORAGE_DIR on a persistent volume. ./storage is lost on redeploy." });
   }
-  if (env.S3_BUCKET && (!env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY)) {
-    issues.push({ level: "warn", message: "S3_BUCKET is set without S3_ACCESS_KEY_ID/S3_SECRET_ACCESS_KEY; relying on the host's default AWS credentials." });
+  if (env.S3_BUCKET) {
+    if (!env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
+      issues.push({ level: "error", message: "S3_BUCKET is set without S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY." });
+    }
+    if (!env.S3_ENDPOINT && !env.R2_ACCOUNT_ID) {
+      issues.push({ level: "warn", message: "Neither R2_ACCOUNT_ID nor S3_ENDPOINT is set; using AWS S3 endpoints." });
+    }
   }
-  // prisma/schema.prisma still uses SQLite (file:dev.sqlite); see docs/PRODUCTION_READINESS_AUDIT.md.
-  issues.push({ level: "warn", message: "The database is SQLite. Use it only on a single instance with a persistent, backed-up volume." });
+
+  const db = env.DATABASE_URL ?? "";
+  if (!db) {
+    issues.push({ level: "error", message: "DATABASE_URL is not set." });
+  } else if (!/^postgres(ql)?:\/\//.test(db)) {
+    issues.push({ level: "error", message: "DATABASE_URL must be a PostgreSQL URL." });
+  } else if (/@(localhost|127\.0\.0\.1)[:/]/.test(db)) {
+    issues.push({ level: "error", message: "DATABASE_URL points at localhost; use the Railway Postgres reference variable." });
+  }
+  if (env.WORKER_ENABLED !== "false" && env.RAILWAY_SERVICE_NAME && !/worker/i.test(env.RAILWAY_SERVICE_NAME)) {
+    issues.push({ level: "warn", message: "The web service is also running the render worker. Set WORKER_ENABLED=false and run the worker service." });
+  }
   return issues;
 }
 
