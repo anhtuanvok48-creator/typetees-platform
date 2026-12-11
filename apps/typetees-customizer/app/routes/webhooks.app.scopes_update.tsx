@@ -1,10 +1,11 @@
 import type { ActionFunctionArgs } from "react-router";
+import { log } from "../services/logger.server";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { payload, session, topic, shop } = await authenticate.webhook(request);
-  console.log(`Received ${topic} webhook for ${shop}`);
+  log.info("webhook.received", { shop, topic });
 
   const current = (payload as { current?: unknown }).current;
   if (!Array.isArray(current)) {

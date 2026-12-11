@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { ImageError, normalizeUpload } from "../images.server";
 import { assertSafeKey, LocalDiskStorage } from "../storage.server";
 import { signFile, verifyFileSignature } from "../signing.server";
+import { productionConfigIssues } from "../config.server";
 
 process.env.FILE_SIGNING_SECRET = "test-secret";
 
@@ -78,5 +79,33 @@ describe("file URL signatures", () => {
     expect(verifyFileSignature("f1", exp, sig + "x", now)).toBe(false);
     expect(verifyFileSignature("f1", exp, sig, now + 61_000)).toBe(false);
     expect(verifyFileSignature("f1", "abc", sig, now)).toBe(false);
+  });
+});
+
+describe("production config check", () => {
+  it("is silent outside production", () => {
+    expect(productionConfigIssues({ NODE_ENV: "development" })).toEqual([]);
+  });
+
+  it("flags missing credentials, tunnel URLs and weak signing secrets", () => {
+    const issues = productionConfigIssues({ NODE_ENV: "production", SHOPIFY_APP_URL: "https://abc.trycloudflare.com", FILE_SIGNING_SECRET: "short" });
+    const errors = issues.filter((i) => i.level === "error").map((i) => i.message);
+    expect(errors.some((m) => m.startsWith("SHOPIFY_API_KEY"))).toBe(true);
+    expect(errors.some((m) => m.includes("development or placeholder"))).toBe(true);
+    expect(errors.some((m) => m.includes("shorter than 32"))).toBe(true);
+  });
+
+  it("only warns for a complete production setup", () => {
+    const issues = productionConfigIssues({
+      NODE_ENV: "production",
+      SHOPIFY_API_KEY: "k",
+      SHOPIFY_API_SECRET: "s",
+      SHOPIFY_APP_URL: "https://app.typetees.com",
+      FILE_SIGNING_SECRET: "x".repeat(48),
+      S3_BUCKET: "b",
+      S3_ACCESS_KEY_ID: "a",
+      S3_SECRET_ACCESS_KEY: "s",
+    });
+    expect(issues.filter((i) => i.level === "error")).toEqual([]);
   });
 });

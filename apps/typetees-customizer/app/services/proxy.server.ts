@@ -2,6 +2,9 @@ import { authenticate } from "../shopify.server";
 import { HttpError } from "./http.server";
 import { clientKey, rateLimit } from "./rate-limit.server";
 
+/** Shop-wide ceiling = this many times the per-client limit. */
+const SHOP_LIMIT_FACTOR = 25;
+
 export interface ProxyContext {
   shop: string;
   /** Numeric customer id when the shopper is logged in, else null. Set by Shopify, signed. */
@@ -19,7 +22,11 @@ export async function requireProxy(request: Request, limit?: { name: string; max
   const shop = session?.shop ?? null;
   if (!shop) throw new HttpError(401, "The Typetees app isn't installed on this store.");
   if (limit) {
-    const r = rateLimit(`${limit.name}:${shop}:${clientKey(request)}`, limit.max, limit.windowMs);
+    // Per client, plus a per-shop ceiling: the client key comes from forwarded
+    // headers, which a determined client can vary, so the shop cap bounds abuse.
+    const perClient = rateLimit(`${limit.name}:${shop}:${clientKey(request)}`, limit.max, limit.windowMs);
+    const perShop = perClient.ok ? rateLimit(`${limit.name}:${shop}:*`, limit.max * SHOP_LIMIT_FACTOR, limit.windowMs) : perClient;
+    const r = perClient.ok ? perShop : perClient;
     if (!r.ok) throw new HttpError(429, "Too many requests. Try again shortly.", { error: "rate_limited", retryAfter: r.retryAfter });
   }
   const customer = url.searchParams.get("logged_in_customer_id");

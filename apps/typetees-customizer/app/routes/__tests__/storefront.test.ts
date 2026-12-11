@@ -8,6 +8,7 @@ import { loader as fileLoader } from "../files.$id";
 import { upsertTemplate } from "../../models/templates.server";
 import { defaultTemplateConfig } from "../../customizer/schema";
 import { linkDesignToOrder } from "../../models/designs.server";
+import { requireProxy } from "../../services/proxy.server";
 
 setupHarness();
 const PRODUCT = "gid://shopify/Product/42";
@@ -64,6 +65,18 @@ describe("uploads", () => {
     for (let i = 0; i < 21; i++) statuses.push((await upload(img)).status);
     expect(statuses.slice(0, 20).every((s) => s === 201)).toBe(true);
     expect(statuses[20]).toBe(429);
+  });
+
+  it("caps each shop even when clients rotate their forwarded IP", async () => {
+    const limit = { name: "spoof-test", max: 2, windowMs: 60_000 };
+    const call = (ip: string) => {
+      const req = proxyRequest("/proxy/designs");
+      const headers = new Headers(req.headers);
+      headers.set("x-forwarded-for", ip);
+      return requireProxy(new Request(req.url, { headers }), limit);
+    };
+    for (let i = 0; i < 50; i++) await call(`10.0.0.${i}`);
+    await expect(call("10.0.1.1")).rejects.toMatchObject({ status: 429 });
   });
 });
 

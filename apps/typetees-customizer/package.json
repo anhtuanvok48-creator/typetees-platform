@@ -2,7 +2,7 @@
   "name": "typetees-customizer",
   "private": true,
   "scripts": {
-    "build": "npm run build:storefront && react-router build",
+    "build": "npm run build:storefront && react-router build && npm run build:worker",
     "dev": "shopify app dev",
     "config:link": "shopify app config link",
     "generate": "shopify app generate",
@@ -22,7 +22,9 @@
     "test:watch": "vitest",
     "build:storefront": "esbuild storefront/customizer/main.ts --bundle --minify --format=iife --target=es2020 --legal-comments=none --outfile=extensions/customizer-block/assets/customizer.js",
     "seed:dev": "esbuild scripts/seed-dev-template.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/seed-dev-template.mjs --log-level=warning && node node_modules/.cache/seed-dev-template.mjs",
-    "order:dev": "esbuild scripts/dev-test-order.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/dev-test-order.mjs --log-level=warning && node node_modules/.cache/dev-test-order.mjs"
+    "order:dev": "esbuild scripts/dev-test-order.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/dev-test-order.mjs --log-level=warning && node node_modules/.cache/dev-test-order.mjs",
+    "build:worker": "esbuild app/worker.main.ts --bundle --platform=node --format=esm --packages=external --outfile=build/worker/index.js --log-level=warning",
+    "worker": "node build/worker/index.js"
   },
   "type": "module",
   "engines": {
@@ -39,10 +41,10 @@
     "@expo-google-fonts/playfair-display": "^0.4.2",
     "@expo-google-fonts/roboto-slab": "^0.4.2",
     "@prisma/client": "^6.16.3",
-    "@react-router/dev": "7.18.2",
-    "@react-router/fs-routes": "7.18.2",
-    "@react-router/node": "7.18.2",
-    "@react-router/serve": "7.18.2",
+    "@react-router/dev": "7.18.7",
+    "@react-router/fs-routes": "7.18.7",
+    "@react-router/node": "7.18.7",
+    "@react-router/serve": "7.18.7",
     "@resvg/resvg-js": "^2.6.2",
     "@shopify/app-bridge-react": "^4.2.4",
     "@shopify/shopify-app-react-router": "^4.0.0",
@@ -52,7 +54,7 @@
     "prisma": "^6.16.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router": "7.18.2",
+    "react-router": "7.18.7",
     "sharp": "^0.35.6",
     "vite-tsconfig-paths": "^5.1.4"
   },
