@@ -1,0 +1,42 @@
+<div class="section">
+  <div class="page-width">
+    <div class="section-header">
+      <h1>{{ blog.title | escape }}</h1>
+      {%- if blog.all_tags.size > 0 -%}
+        <ul class="tag-list" role="list">
+          <li><a href="{{ blog.url }}"{% if current_tags == blank %} aria-current="page"{% endif %}>{{ 'blogs.general.all' | t }}</a></li>
+          {%- for tag in blog.all_tags -%}
+            <li>
+              <a href="{{ blog.url }}/tagged/{{ tag | handleize }}"{% if current_tags contains tag %} aria-current="page"{% endif %}>{{ tag | escape }}</a>
+            </li>
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+    </div>
+    {%- paginate blog.articles by section.settings.per_page -%}
+      {%- if blog.articles.size > 0 -%}
+        <ul class="grid" role="list" style="--cols: 3; --cols-tablet: 2; --cols-mobile: 1;">
+          {%- for article in blog.articles -%}
+            <li>{% render 'article-card', article: article %}</li>
+          {%- endfor -%}
+        </ul>
+        {% render 'pagination', paginate: paginate %}
+      {%- else -%}
+        <div class="empty-state">
+          <span class="empty-state__icon">{% render 'icon', name: 'sparkles' %}</span>
+          <h2 class="h3">{{ 'blogs.general.empty' | t }}</h2>
+        </div>
+      {%- endif -%}
+    {%- endpaginate -%}
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Blog posts",
+  "class": "section-main-blog",
+  "settings": [
+    { "type": "range", "id": "per_page", "label": "Posts per page", "min": 3, "max": 24, "step": 3, "default": 9 }
+  ]
+}
+{% endschema %}

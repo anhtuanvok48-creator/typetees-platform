@@ -1,0 +1,60 @@
+{% doc %}
+  Renders a product card for grids and sliders.
+
+  @param {product} product - The product to show
+  @param {boolean} [lazy] - Lazy load the image (default true)
+
+  @example
+  {% render 'product-card', product: product %}
+{% enddoc %}
+
+{%- liquid
+  assign loading = 'lazy'
+  if lazy == false
+    assign loading = 'eager'
+  endif
+  assign img_sizes = '(min-width: 990px) 25vw, (min-width: 750px) 33vw, 50vw'
+  assign customizable = false
+  if product.tags contains 'customizable'
+    assign customizable = true
+  endif
+-%}
+<div class="card">
+  <div class="card__media">
+    {%- if product.featured_media -%}
+      {{
+        product.featured_media
+        | image_url: width: 900
+        | image_tag: loading: loading, sizes: img_sizes, widths: '300, 450, 600, 900', alt: product.featured_media.alt
+      }}
+      {%- if settings.card_show_secondary_image and product.media[1] -%}
+        {{
+          product.media[1]
+          | image_url: width: 900
+          | image_tag: loading: 'lazy', sizes: img_sizes, widths: '300, 450, 600, 900', class: 'card__image--secondary', alt: ''
+        }}
+      {%- endif -%}
+    {%- else -%}
+      {{ 'product-apparel-1' | placeholder_svg_tag: 'placeholder' }}
+    {%- endif -%}
+    <div class="card__badges">
+      {%- if product.available == false -%}
+        <span class="badge badge--muted">{{ 'products.product.sold_out' | t }}</span>
+      {%- elsif product.compare_at_price > product.price -%}
+        <span class="badge badge--sale">{{ 'products.product.on_sale' | t }}</span>
+      {%- endif -%}
+      {%- if settings.card_show_customizable_badge and customizable -%}
+        <span class="badge badge--primary">{{ 'products.product.customizable' | t }}</span>
+      {%- endif -%}
+    </div>
+  </div>
+  <div class="card__content">
+    {%- if settings.card_show_vendor -%}
+      <span class="card__vendor">{{ product.vendor | escape }}</span>
+    {%- endif -%}
+    <h3 class="card__title">
+      <a class="card__link" href="{{ product.url }}">{{ product.title | escape }}</a>
+    </h3>
+    {% render 'price', product: product, show_from: true %}
+  </div>
+</div>

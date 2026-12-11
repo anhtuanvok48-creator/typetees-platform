@@ -1,0 +1,18 @@
+{% doc %}
+  Renders links to the store's social media profiles from theme settings.
+
+  @example
+  {% render 'social-links' %}
+{% enddoc %}
+
+{%- capture links -%}
+  {%- if settings.social_instagram != blank -%}<li><a class="icon-button" href="{{ settings.social_instagram }}" target="_blank" rel="noopener">{% render 'icon', name: 'instagram' %}<span class="visually-hidden">Instagram</span></a></li>{%- endif -%}
+  {%- if settings.social_facebook != blank -%}<li><a class="icon-button" href="{{ settings.social_facebook }}" target="_blank" rel="noopener">{% render 'icon', name: 'facebook' %}<span class="visually-hidden">Facebook</span></a></li>{%- endif -%}
+  {%- if settings.social_tiktok != blank -%}<li><a class="icon-button" href="{{ settings.social_tiktok }}" target="_blank" rel="noopener">{% render 'icon', name: 'tiktok' %}<span class="visually-hidden">TikTok</span></a></li>{%- endif -%}
+  {%- if settings.social_x != blank -%}<li><a class="icon-button" href="{{ settings.social_x }}" target="_blank" rel="noopener">{% render 'icon', name: 'x' %}<span class="visually-hidden">X</span></a></li>{%- endif -%}
+  {%- if settings.social_pinterest != blank -%}<li><a class="icon-button" href="{{ settings.social_pinterest }}" target="_blank" rel="noopener">{% render 'icon', name: 'pinterest' %}<span class="visually-hidden">Pinterest</span></a></li>{%- endif -%}
+  {%- if settings.social_youtube != blank -%}<li><a class="icon-button" href="{{ settings.social_youtube }}" target="_blank" rel="noopener">{% render 'icon', name: 'youtube' %}<span class="visually-hidden">YouTube</span></a></li>{%- endif -%}
+{%- endcapture -%}
+{%- if links != blank -%}
+  <ul class="social-links">{{ links }}</ul>
+{%- endif -%}

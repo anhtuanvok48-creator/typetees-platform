@@ -1,0 +1,36 @@
+{% doc %}
+  Renders the cart subtotal, discounts, free shipping progress and checkout
+  button. Shared by the cart page and the cart drawer.
+
+  @param {boolean} [show_note] - Show the order note field
+
+  @example
+  {% render 'cart-summary', show_note: true %}
+{% enddoc %}
+
+<div class="cart-totals">
+  {%- render 'shipping-progress' -%}
+  {%- for discount in cart.cart_level_discount_applications -%}
+    <div class="cart-totals__row">
+      <span>{{ discount.title | escape }}</span>
+      <span>-{{ discount.total_allocated_amount | money }}</span>
+    </div>
+  {%- endfor -%}
+  <div class="cart-totals__row cart-totals__row--total">
+    <span>{{ 'cart.general.subtotal' | t }}</span>
+    <span>{{ cart.total_price | money_with_currency }}</span>
+  </div>
+  <p class="cart-totals__note">{{ 'cart.general.taxes_and_shipping' | t }}</p>
+  {%- if show_note -%}
+    <cart-note class="field">
+      <label for="CartNote-{{ section.id }}">{{ 'cart.general.note' | t }}</label>
+      <textarea class="field__input" id="CartNote-{{ section.id }}" name="note" form="CartForm" rows="2">{{ cart.note }}</textarea>
+    </cart-note>
+  {%- endif -%}
+  <button type="submit" class="button button--full" name="checkout" form="CartForm">
+    {{ 'cart.general.checkout' | t }}
+  </button>
+  {%- if additional_checkout_buttons -%}
+    <div class="cart-totals__dynamic">{{ content_for_additional_checkout_buttons }}</div>
+  {%- endif -%}
+</div>

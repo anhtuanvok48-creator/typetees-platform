@@ -1,0 +1,122 @@
+<div class="section{% if section.settings.tint %} section--tint{% endif %}">
+  <div class="page-width image-text{% if section.settings.image_right %} image-text--reverse{% endif %}">
+    <div class="media image-text__media">
+      {%- if section.settings.image -%}
+        {{ section.settings.image | image_url: width: 1600 | image_tag: loading: 'lazy', sizes: '(min-width: 990px) 50vw, 100vw', widths: '600, 900, 1200, 1600' }}
+      {%- else -%}
+        {{ 'lifestyle-1' | placeholder_svg_tag: 'placeholder' }}
+      {%- endif -%}
+    </div>
+    <div class="image-text__content">
+      {%- if section.settings.eyebrow != blank -%}<span class="eyebrow">{{ section.settings.eyebrow | escape }}</span>{%- endif -%}
+      <h2>{{ section.settings.heading | escape }}</h2>
+      {%- if section.settings.text != blank -%}
+        <div class="rte image-text__text">{{ section.settings.text }}</div>
+      {%- endif -%}
+      {%- if section.blocks.size > 0 -%}
+        <ul class="image-text__list" role="list">
+          {%- for block in section.blocks -%}
+            <li {{ block.shopify_attributes }}>
+              <span class="image-text__check">{% render 'icon', name: 'check', class: 'icon--small' %}</span>
+              {{ block.settings.text | escape }}
+            </li>
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+      {%- if section.settings.button_label != blank -%}
+        <a class="button" href="{{ section.settings.button_link }}">
+          {{- section.settings.button_label | escape -}}
+          {%- render 'icon', name: 'arrow-right', class: 'icon--small' -%}
+        </a>
+      {%- endif -%}
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .image-text {
+    display: grid;
+    gap: 2.5rem;
+    align-items: center;
+  }
+
+  @media (min-width: 990px) {
+    .image-text {
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem;
+    }
+
+    .image-text--reverse .image-text__media {
+      order: 2;
+    }
+  }
+
+  .image-text__media {
+    aspect-ratio: 5 / 4;
+  }
+
+  .image-text__content {
+    display: grid;
+    gap: 1.25rem;
+    justify-items: start;
+  }
+
+  .image-text__text {
+    color: var(--color-muted);
+    font-size: 1.05rem;
+  }
+
+  .image-text__list {
+    display: grid;
+    gap: 0.6rem;
+    list-style: none;
+    padding: 0;
+  }
+
+  .image-text__list li {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+  }
+
+  .image-text__check {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    flex: none;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Image with text",
+  "class": "section-image-text",
+  "settings": [
+    { "type": "image_picker", "id": "image", "label": "Image" },
+    { "type": "checkbox", "id": "image_right", "label": "Image on the right", "default": false },
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Live customizer" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "See it on the shirt before you buy" },
+    { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Pick a font and color, drag your text or logo into place and preview the front and back. What you see is exactly what we print.</p>" },
+    { "type": "text", "id": "button_label", "label": "Button label", "default": "Try the customizer" },
+    { "type": "url", "id": "button_link", "label": "Button link" },
+    { "type": "checkbox", "id": "tint", "label": "Soft green background", "default": false }
+  ],
+  "blocks": [
+    {
+      "type": "point",
+      "name": "Bullet point",
+      "settings": [{ "type": "text", "id": "text", "label": "Text", "default": "Print-ready at 300 DPI" }]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Image with text",
+      "blocks": [{ "type": "point" }]
+    }
+  ]
+}
+{% endschema %}

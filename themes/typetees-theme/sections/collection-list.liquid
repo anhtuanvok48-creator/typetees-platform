@@ -1,0 +1,42 @@
+<div class="section{% if section.settings.tint %} section--tint{% endif %}">
+  <div class="page-width">
+    {%- if section.settings.heading != blank -%}
+      <div class="section-header">
+        <h2>{{ section.settings.heading | escape }}</h2>
+        <a class="button button--secondary button--small" href="{{ routes.collections_url }}">
+          {{- 'sections.collection_list.view_all' | t -}}
+        </a>
+      </div>
+    {%- endif -%}
+    <ul class="grid collection-tiles" role="list" style="--cols: {{ section.settings.columns }}; --cols-tablet: 3; --cols-mobile: 2;">
+      {%- if section.settings.collections.count > 0 -%}
+        {%- for collection in section.settings.collections -%}
+          <li>{% render 'collection-tile', collection: collection %}</li>
+        {%- endfor -%}
+      {%- else -%}
+        {%- for i in (1..4) -%}
+          <li>
+            <div class="collection-tile">
+              <div class="media collection-tile__media">{{ 'collection-' | append: forloop.index | placeholder_svg_tag: 'placeholder' }}</div>
+              <span class="collection-tile__title">{{ 'sections.collection_list.placeholder_title' | t }}</span>
+            </div>
+          </li>
+        {%- endfor -%}
+      {%- endif -%}
+    </ul>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Collection list",
+  "class": "section-collection-list",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Shop by category" },
+    { "type": "collection_list", "id": "collections", "label": "Collections", "limit": 8 },
+    { "type": "range", "id": "columns", "label": "Columns on desktop", "min": 2, "max": 5, "step": 1, "default": 4 },
+    { "type": "checkbox", "id": "tint", "label": "Soft green background", "default": false }
+  ],
+  "presets": [{ "name": "Collection list" }]
+}
+{% endschema %}

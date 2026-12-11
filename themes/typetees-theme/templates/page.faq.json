@@ -1,0 +1,27 @@
+{
+  "sections": {
+    "main": { "type": "main-page", "settings": { "narrow": true, "padding_bottom": 0 } },
+    "ordering": {
+      "type": "faq",
+      "blocks": {
+        "q1": { "type": "question", "settings": { "question": "How do I customize a tee?", "answer": "<p>Open any product marked Customizable, add text or upload an image in the designer, then add it to your cart. Your design is saved with the order.</p>" } },
+        "q2": { "type": "question", "settings": { "question": "What image files work best?", "answer": "<p>PNG, JPG or WebP. Transparent PNGs look best on colored shirts. The designer warns you if an image is too low resolution to print sharply.</p>" } },
+        "q3": { "type": "question", "settings": { "question": "Can I edit my design after ordering?", "answer": "<p>Contact us as soon as possible with your order number. We can usually make changes before printing starts.</p>" } },
+        "q4": { "type": "question", "settings": { "question": "Do you offer bulk pricing?", "answer": "<p>Yes, for orders of 25 or more. Contact us for a quote.</p>" } }
+      },
+      "block_order": ["q1", "q2", "q3", "q4"],
+      "settings": { "heading": "Ordering and designs", "text": "", "button_label": "", "button_link": "", "open_first": true, "tint": false }
+    },
+    "shipping": {
+      "type": "faq",
+      "blocks": {
+        "q1": { "type": "question", "settings": { "question": "How long does shipping take?", "answer": "<p>Orders are printed in 2–4 business days. Standard shipping then takes 3–7 business days.</p>" } },
+        "q2": { "type": "question", "settings": { "question": "What is your return policy?", "answer": "<p>Custom items can't be returned for change of mind, but we'll reprint or refund anything that arrives misprinted or damaged.</p>" } },
+        "q3": { "type": "question", "settings": { "question": "How should I wash my tee?", "answer": "<p>Machine wash cold, inside out, and tumble dry low. Don't iron directly on the print.</p>" } }
+      },
+      "block_order": ["q1", "q2", "q3"],
+      "settings": { "heading": "Shipping, returns and care", "text": "<p>Still have questions? We're happy to help.</p>", "button_label": "Contact us", "button_link": "", "open_first": false, "tint": true }
+    }
+  },
+  "order": ["main", "ordering", "shipping"]
+}

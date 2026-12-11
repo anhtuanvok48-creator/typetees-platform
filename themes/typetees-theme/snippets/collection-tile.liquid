@@ -1,0 +1,54 @@
+{% doc %}
+  Renders a linked collection tile with image and title.
+
+  @param {collection} collection - The collection
+
+  @example
+  {% render 'collection-tile', collection: collection %}
+{% enddoc %}
+
+{%- assign tile_image = collection.featured_image | default: collection.products.first.featured_media.preview_image -%}
+<a class="collection-tile" href="{{ collection.url }}">
+  <div class="media collection-tile__media">
+    {%- if tile_image -%}
+      {{ tile_image | image_url: width: 800 | image_tag: loading: 'lazy', sizes: '(min-width: 990px) 25vw, 50vw', widths: '300, 500, 800', alt: '' }}
+    {%- else -%}
+      {{ 'collection-1' | placeholder_svg_tag: 'placeholder' }}
+    {%- endif -%}
+  </div>
+  <span class="collection-tile__title">
+    {{- collection.title | escape -}}
+    {%- render 'icon', name: 'arrow-right', class: 'icon--small' -%}
+  </span>
+</a>
+
+{% stylesheet %}
+  .collection-tile {
+    display: grid;
+    gap: 0.75rem;
+    text-decoration: none;
+  }
+
+  .collection-tile__media {
+    aspect-ratio: 1;
+  }
+
+  .collection-tile__media img {
+    transition: transform 0.5s ease;
+  }
+
+  .collection-tile:hover .collection-tile__media img {
+    transform: scale(1.04);
+  }
+
+  .collection-tile__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 700;
+  }
+
+  .collection-tile:hover .collection-tile__title {
+    color: var(--color-primary);
+  }
+{% endstylesheet %}

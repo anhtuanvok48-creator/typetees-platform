@@ -1,0 +1,64 @@
+{% doc %}
+  Renders a newsletter sign-up form that creates a customer with marketing
+  consent, with success and error states.
+
+  @param {string} form_id - Unique id for the form
+  @param {string} [button_class] - Extra classes for the submit button
+
+  @example
+  {% render 'newsletter-form', form_id: 'FooterNewsletter' %}
+{% enddoc %}
+
+{%- form 'customer', id: form_id, class: 'newsletter-form' -%}
+  <input type="hidden" name="contact[tags]" value="newsletter">
+  {%- if form.posted_successfully? -%}
+    <p class="notice notice--success" role="status" tabindex="-1" autofocus>
+      {%- render 'icon', name: 'check', class: 'icon--small' -%}
+      {{ 'newsletter.success' | t }}
+    </p>
+  {%- else -%}
+    <div class="newsletter-form__row">
+      <label class="visually-hidden" for="{{ form_id }}-email">{{ 'newsletter.label' | t }}</label>
+      <input
+        id="{{ form_id }}-email"
+        class="field__input"
+        type="email"
+        name="contact[email]"
+        autocomplete="email"
+        autocapitalize="off"
+        spellcheck="false"
+        required
+        placeholder="{{ 'newsletter.placeholder' | t }}"
+        {% if form.errors %}aria-invalid="true" aria-describedby="{{ form_id }}-error"{% endif %}
+      >
+      <button type="submit" class="button {{ button_class }}">{{ 'newsletter.button' | t }}</button>
+    </div>
+    {%- if form.errors -%}
+      <p class="notice notice--error" id="{{ form_id }}-error" role="alert">
+        {%- render 'icon', name: 'alert', class: 'icon--small' -%}
+        {{ form.errors.translated_fields.email | capitalize }} {{ form.errors.messages.email }}
+      </p>
+    {%- endif -%}
+  {%- endif -%}
+{%- endform -%}
+
+{% stylesheet %}
+  .newsletter-form {
+    display: grid;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 30rem;
+  }
+
+  .newsletter-form__row {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .newsletter-form__row .field__input {
+    flex: 1;
+    min-width: 0;
+    border-radius: var(--radius-button);
+    color: var(--color-foreground);
+  }
+{% endstylesheet %}

@@ -1,0 +1,33 @@
+<div class="section">
+  <div class="page-width">
+    <div class="section-header">
+      <h1>{{ section.settings.title | escape }}</h1>
+    </div>
+    {%- paginate collections by 24 -%}
+      {%- if collections.size > 0 -%}
+        <ul class="grid" role="list" style="--cols: {{ section.settings.columns }}; --cols-tablet: 3; --cols-mobile: 2;">
+          {%- for collection in collections -%}
+            <li>{% render 'collection-tile', collection: collection %}</li>
+          {%- endfor -%}
+        </ul>
+        {% render 'pagination', paginate: paginate %}
+      {%- else -%}
+        <div class="empty-state">
+          <span class="empty-state__icon">{% render 'icon', name: 'shirt' %}</span>
+          <h2 class="h3">{{ 'collections.general.empty' | t }}</h2>
+        </div>
+      {%- endif -%}
+    {%- endpaginate -%}
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Collections list page",
+  "class": "section-main-list-collections",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Heading", "default": "Collections" },
+    { "type": "range", "id": "columns", "label": "Columns on desktop", "min": 2, "max": 5, "step": 1, "default": 4 }
+  ]
+}
+{% endschema %}

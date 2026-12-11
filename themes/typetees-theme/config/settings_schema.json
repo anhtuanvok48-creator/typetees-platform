@@ -1,83 +1,108 @@
 [
   {
     "name": "theme_info",
-    "theme_name": "Skeleton",
-    "theme_version": "0.1.0",
-    "theme_author": "Shopify",
+    "theme_name": "Typetees",
+    "theme_version": "1.0.0",
+    "theme_author": "Typetees",
     "theme_documentation_url": "https://help.shopify.com/manual/online-store/themes",
     "theme_support_url": "https://support.shopify.com/"
   },
   {
-    "name": "t:general.typography",
+    "name": "Colors",
     "settings": [
-      {
-        "type": "header",
-        "content": "t:general.fonts"
-      },
-      {
-        "type": "font_picker",
-        "id": "type_primary_font",
-        "default": "work_sans_n4",
-        "label": "t:general.primary"
-      },
+      { "type": "header", "content": "Brand" },
+      { "type": "color", "id": "color_primary", "label": "Primary (buttons, links)", "default": "#1E7A46" },
+      { "type": "color", "id": "color_primary_dark", "label": "Primary hover", "default": "#145C33" },
+      { "type": "color", "id": "color_on_primary", "label": "Text on primary", "default": "#FFFFFF" },
+      { "type": "color", "id": "color_tint", "label": "Soft green background", "default": "#EDF6F0" },
+      { "type": "header", "content": "Base" },
+      { "type": "color", "id": "color_background", "label": "Background", "default": "#FFFFFF" },
+      { "type": "color", "id": "color_foreground", "label": "Text", "default": "#13241A" },
+      { "type": "color", "id": "color_muted", "label": "Secondary text", "default": "#58695E" },
+      { "type": "color", "id": "color_border", "label": "Borders", "default": "#DCE7E0" },
+      { "type": "color", "id": "color_sale", "label": "Sale badge", "default": "#C2410C" },
+      { "type": "color", "id": "color_error", "label": "Errors", "default": "#B42318" }
     ]
   },
   {
-    "name": "t:general.layout",
+    "name": "Typography",
+    "settings": [
+      { "type": "font_picker", "id": "type_heading_font", "label": "Headings", "default": "inter_n7" },
+      { "type": "font_picker", "id": "type_body_font", "label": "Body", "default": "inter_n4" },
+      { "type": "range", "id": "type_body_size", "label": "Body text size", "min": 14, "max": 20, "step": 1, "unit": "px", "default": 16 },
+      { "type": "checkbox", "id": "type_heading_uppercase", "label": "Uppercase headings", "default": false }
+    ]
+  },
+  {
+    "name": "Layout",
     "settings": [
       {
         "type": "select",
         "id": "max_page_width",
-        "label": "t:labels.page_width",
+        "label": "Page width",
         "options": [
-          {
-            "value": "90rem",
-            "label": "t:options.page_width.narrow"
-          },
-          {
-            "value": "110rem",
-            "label": "t:options.page_width.wide"
-          }
+          { "value": "80rem", "label": "Narrow" },
+          { "value": "90rem", "label": "Standard" },
+          { "value": "110rem", "label": "Wide" }
         ],
         "default": "90rem"
       },
-      {
-        "type": "range",
-        "id": "min_page_margin",
-        "min": 10,
-        "max": 100,
-        "step": 1,
-        "unit": "px",
-        "label": "t:labels.page_margin",
-        "default": 20
-      }
+      { "type": "range", "id": "min_page_margin", "min": 12, "max": 60, "step": 2, "unit": "px", "label": "Page margin", "default": 20 },
+      { "type": "range", "id": "corner_radius", "min": 0, "max": 24, "step": 2, "unit": "px", "label": "Corner radius", "default": 12 },
+      { "type": "range", "id": "button_radius", "min": 0, "max": 40, "step": 2, "unit": "px", "label": "Button corner radius", "default": 40 }
     ]
   },
   {
-    "name": "t:general.colors",
+    "name": "Product cards",
     "settings": [
       {
-        "type": "color",
-        "id": "background_color",
-        "default": "#FFFFFF",
-        "label": "t:labels.background"
+        "type": "select",
+        "id": "card_image_ratio",
+        "label": "Image shape",
+        "options": [
+          { "value": "1/1", "label": "Square" },
+          { "value": "4/5", "label": "Portrait" },
+          { "value": "3/4", "label": "Tall" }
+        ],
+        "default": "4/5"
       },
+      { "type": "checkbox", "id": "card_show_secondary_image", "label": "Show second image on hover", "default": true },
+      { "type": "checkbox", "id": "card_show_vendor", "label": "Show vendor", "default": false },
+      { "type": "checkbox", "id": "card_show_customizable_badge", "label": "Show “Customizable” badge on products tagged customizable", "default": true }
+    ]
+  },
+  {
+    "name": "Cart",
+    "settings": [
       {
-        "type": "color",
-        "id": "foreground_color",
-        "default": "#333333",
-        "label": "t:labels.foreground"
+        "type": "select",
+        "id": "cart_type",
+        "label": "Cart type",
+        "options": [
+          { "value": "drawer", "label": "Drawer" },
+          { "value": "page", "label": "Page" }
+        ],
+        "default": "drawer"
       },
-      {
-        "type": "range",
-        "id": "input_corner_radius",
-        "min": 0,
-        "max": 10,
-        "step": 1,
-        "unit": "px",
-        "label": "t:labels.input_corner_radius",
-        "default": 4
-      }
+      { "type": "checkbox", "id": "cart_show_note", "label": "Enable order notes", "default": true },
+      { "type": "text", "id": "cart_free_shipping_threshold", "label": "Free shipping threshold", "info": "Amount in your store currency, for example 75. Leave empty to hide the progress bar." }
+    ]
+  },
+  {
+    "name": "Social media",
+    "settings": [
+      { "type": "text", "id": "social_instagram", "label": "Instagram", "placeholder": "https://instagram.com/" },
+      { "type": "text", "id": "social_facebook", "label": "Facebook", "placeholder": "https://facebook.com/" },
+      { "type": "text", "id": "social_tiktok", "label": "TikTok", "placeholder": "https://tiktok.com/@" },
+      { "type": "text", "id": "social_x", "label": "X (Twitter)", "placeholder": "https://x.com/" },
+      { "type": "text", "id": "social_pinterest", "label": "Pinterest", "placeholder": "https://pinterest.com/" },
+      { "type": "text", "id": "social_youtube", "label": "YouTube", "placeholder": "https://youtube.com/" }
+    ]
+  },
+  {
+    "name": "Favicon",
+    "settings": [
+      { "type": "image_picker", "id": "favicon", "label": "Favicon image", "info": "32 × 32px .png recommended" }
     ]
   }
 ]

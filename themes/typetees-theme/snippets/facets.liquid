@@ -1,0 +1,296 @@
+{% doc %}
+  Renders storefront filters, sorting and active filter chips for a collection
+  or search results page. Works without JavaScript (the form submits as a GET
+  request); with JavaScript, results update in place.
+
+  @param {object} results - The collection or search object
+  @param {string} section_id - The id of the section rendering the results
+  @param {string} [terms] - Search terms, for search results
+
+  @example
+  {% render 'facets', results: collection, section_id: section.id %}
+{% enddoc %}
+
+{%- liquid
+  assign sort_by = results.sort_by | default: results.default_sort_by
+  assign active_count = 0
+  for filter in results.filters
+    assign active_count = active_count | plus: filter.active_values.size
+    if filter.type == 'price_range'
+      if filter.min_value.value != null or filter.max_value.value != null
+        assign active_count = active_count | plus: 1
+      endif
+    endif
+  endfor
+-%}
+<facet-form class="facets" data-section="{{ section_id }}">
+  <form data-facets="{{ section_id }}" class="facets__form">
+    {%- if terms -%}
+      <input type="hidden" name="q" value="{{ terms | escape }}">
+      <input type="hidden" name="options[prefix]" value="last">
+    {%- endif -%}
+    <div class="facets__bar">
+      {%- if results.filters.size > 0 -%}
+        <details class="facets__panel">
+          <summary class="button button--secondary button--small">
+            {%- render 'icon', name: 'filter', class: 'icon--small' -%}
+            {{ 'collections.filters.title' | t }}
+            {%- if active_count > 0 %} ({{ active_count }}){% endif -%}
+          </summary>
+          <div class="facets__dropdown">
+            {%- for filter in results.filters -%}
+              <fieldset class="facets__group">
+                <legend>{{ filter.label | escape }}</legend>
+                {%- case filter.type -%}
+                  {%- when 'boolean', 'list' -%}
+                    <ul class="facets__values{% if filter.presentation == 'swatch' %} facets__values--swatch{% endif %}" role="list">
+                      {%- for value in filter.values -%}
+                        <li>
+                          <label class="facets__option{% if value.count == 0 and value.active == false %} is-disabled{% endif %}">
+                            <input
+                              type="checkbox"
+                              name="{{ value.param_name }}"
+                              value="{{ value.value }}"
+                              {% if value.active %}checked{% endif %}
+                              {% if value.count == 0 and value.active == false %}disabled{% endif %}
+                            >
+                            {%- if filter.presentation == 'swatch' and value.swatch.color -%}
+                              <span class="facets__swatch" style="--swatch: {{ value.swatch.color }}"></span>
+                            {%- endif -%}
+                            <span>{{ value.label | escape }}</span>
+                            <span class="muted">({{ value.count }})</span>
+                          </label>
+                        </li>
+                      {%- endfor -%}
+                    </ul>
+                  {%- when 'price_range' -%}
+                    {%- assign max_price = filter.range_max | money_without_currency | remove: ',' -%}
+                    <div class="facets__price">
+                      <div class="field">
+                        <label for="Filter-{{ section_id }}-{{ filter.param_name }}-min">{{ 'collections.filters.from' | t }}</label>
+                        <input
+                          class="field__input"
+                          type="number"
+                          id="Filter-{{ section_id }}-{{ filter.param_name }}-min"
+                          name="{{ filter.min_value.param_name }}"
+                          {% if filter.min_value.value %}value="{{ filter.min_value.value | money_without_currency | remove: ',' }}"{% endif %}
+                          placeholder="0"
+                          min="0"
+                          max="{{ max_price }}"
+                          inputmode="decimal"
+                        >
+                      </div>
+                      <div class="field">
+                        <label for="Filter-{{ section_id }}-{{ filter.param_name }}-max">{{ 'collections.filters.to' | t }}</label>
+                        <input
+                          class="field__input"
+                          type="number"
+                          id="Filter-{{ section_id }}-{{ filter.param_name }}-max"
+                          name="{{ filter.max_value.param_name }}"
+                          {% if filter.max_value.value %}value="{{ filter.max_value.value | money_without_currency | remove: ',' }}"{% endif %}
+                          placeholder="{{ max_price }}"
+                          min="0"
+                          max="{{ max_price }}"
+                          inputmode="decimal"
+                        >
+                      </div>
+                    </div>
+                {%- endcase -%}
+              </fieldset>
+            {%- endfor -%}
+            <noscript><button type="submit" class="button button--small">{{ 'collections.filters.apply' | t }}</button></noscript>
+          </div>
+        </details>
+      {%- endif -%}
+
+      <div class="facets__sort">
+        <label for="SortBy-{{ section_id }}">{{ 'collections.sorting.title' | t }}</label>
+        <select class="select" id="SortBy-{{ section_id }}" name="sort_by">
+          {%- for option in results.sort_options -%}
+            <option value="{{ option.value | escape }}"{% if option.value == sort_by %} selected{% endif %}>{{ option.name | escape }}</option>
+          {%- endfor -%}
+        </select>
+      </div>
+      {%- assign result_count = results.products_count | default: results.results_count -%}
+      <p class="facets__count muted" role="status">{{ 'collections.general.product_count' | t: count: result_count }}</p>
+    </div>
+  </form>
+
+  {%- if active_count > 0 -%}
+    <ul class="facets__active" role="list">
+      {%- for filter in results.filters -%}
+        {%- for value in filter.active_values -%}
+          <li>
+            <a class="facets__chip" href="{{ value.url_to_remove }}" data-facet-link>
+              {{- filter.label | escape }}: {{ value.label | escape -}}
+              {%- render 'icon', name: 'close', class: 'icon--small' -%}
+              <span class="visually-hidden">{{ 'collections.filters.remove' | t }}</span>
+            </a>
+          </li>
+        {%- endfor -%}
+        {%- if filter.type == 'price_range' -%}
+          {%- if filter.min_value.value != null or filter.max_value.value != null -%}
+            <li>
+              <a class="facets__chip" href="{{ filter.url_to_remove }}" data-facet-link>
+                {{- filter.label | escape }}: {{ filter.min_value.value | default: 0 | money }}&ndash;{{ filter.max_value.value | default: filter.range_max | money -}}
+                {%- render 'icon', name: 'close', class: 'icon--small' -%}
+                <span class="visually-hidden">{{ 'collections.filters.remove' | t }}</span>
+              </a>
+            </li>
+          {%- endif -%}
+        {%- endif -%}
+      {%- endfor -%}
+      <li>
+        <a class="facets__clear" href="{{ results.url | default: routes.search_url }}{% if terms %}?q={{ terms | url_encode }}{% endif %}" data-facet-link>{{ 'collections.filters.clear_all' | t }}</a>
+      </li>
+    </ul>
+  {%- endif -%}
+</facet-form>
+
+{% stylesheet %}
+  .facets {
+    display: grid;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .facets__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+  }
+
+  .facets__panel {
+    position: relative;
+  }
+
+  .facets__panel > summary {
+    list-style: none;
+  }
+
+  .facets__panel > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .facets__dropdown {
+    position: absolute;
+    z-index: 15;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    display: grid;
+    gap: 1.25rem;
+    width: min(22rem, calc(100vw - var(--page-margin) * 2));
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 1.25rem;
+    background: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: 0 16px 40px rgba(10, 40, 20, 0.1);
+  }
+
+  .facets__group {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  .facets__group legend {
+    margin-bottom: 0.6rem;
+    font-weight: 700;
+  }
+
+  .facets__values {
+    display: grid;
+    gap: 0.4rem;
+    list-style: none;
+    padding: 0;
+  }
+
+  .facets__option {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  .facets__option input {
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--color-primary);
+  }
+
+  .facets__option.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .facets__swatch {
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: var(--swatch);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+  }
+
+  .facets__price {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .facets__sort {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  .facets__sort .select {
+    min-height: 2.4rem;
+    width: auto;
+    padding: 0.3rem 0.75rem;
+  }
+
+  .facets__count {
+    margin-left: auto;
+    font-size: 0.9rem;
+  }
+
+  .facets__active {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    list-style: none;
+    padding: 0;
+  }
+
+  .facets__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    background: var(--color-tint);
+    color: var(--color-primary-dark);
+    font-size: 0.85rem;
+    text-decoration: none;
+  }
+
+  .facets__chip:hover {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+
+  .facets__clear {
+    font-size: 0.85rem;
+  }
+
+  [data-facets-root][aria-busy='true'] .product-results {
+    opacity: 0.5;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+{% endstylesheet %}

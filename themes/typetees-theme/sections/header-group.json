@@ -1,22 +1,26 @@
-/*
- * ------------------------------------------------------------
- * IMPORTANT: The contents of this file are auto-generated.
- *
- * This file may be updated by the Shopify admin theme editor
- * or related systems. Please exercise caution as any changes
- * made to this file may be overwritten.
- * ------------------------------------------------------------
- */
 {
   "type": "header",
-  "name": "t:general.header",
+  "name": "Header group",
   "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "blocks": {
+        "a1": { "type": "announcement", "settings": { "text": "Free shipping on orders over $75", "link": "" } },
+        "a2": { "type": "announcement", "settings": { "text": "Design your own tee in minutes", "link": "shopify://collections/all" } }
+      },
+      "block_order": ["a1", "a2"],
+      "settings": {}
+    },
     "header": {
       "type": "header",
-      "settings": {}
+      "settings": {
+        "logo_width": 140,
+        "menu": "main-menu",
+        "sticky": true,
+        "mega_heading": "Design your own tee",
+        "mega_link": ""
+      }
     }
   },
-  "order": [
-    "header"
-  ],
+  "order": ["announcement", "header"]
 }

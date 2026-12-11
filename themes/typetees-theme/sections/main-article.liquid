@@ -1,0 +1,130 @@
+<article class="section article" style="--section-pt: 2rem;">
+  <div class="page-width article__inner">
+    <nav aria-label="{{ 'general.breadcrumbs' | t }}">
+      <ol class="breadcrumbs">
+        <li><a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a></li>
+        <li><a href="{{ blog.url }}">{{ blog.title | escape }}</a></li>
+      </ol>
+    </nav>
+    <header class="article__header">
+      <h1>{{ article.title | escape }}</h1>
+      <p class="muted">
+        {{- 'blogs.article.meta_html' | t: date: article.published_at | time_tag: format: 'date' -}}
+        {%- if section.settings.show_author %} &middot; {{ article.author | escape }}{% endif -%}
+      </p>
+    </header>
+    {%- if article.image -%}
+      <div class="media article__image">
+        {{ article.image | image_url: width: 2000 | image_tag: loading: 'eager', sizes: '(min-width: 990px) 56rem, 100vw', widths: '600, 1000, 1500, 2000', alt: article.image.alt }}
+      </div>
+    {%- endif -%}
+    <div class="rte article__content">{{ article.content }}</div>
+    {%- if article.tags.size > 0 -%}
+      <ul class="tag-list" role="list">
+        {%- for tag in article.tags -%}
+          <li><a href="{{ blog.url }}/tagged/{{ tag | handleize }}">{{ tag | escape }}</a></li>
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
+    <share-button class="article__share" data-copied="{{ 'general.share.copied' | t }}" data-url="{{ request.origin }}{{ article.url }}">
+      <button type="button" class="button button--secondary button--small">{% render 'icon', name: 'share', class: 'icon--small' %}{{ 'general.share.label' | t }}</button>
+    </share-button>
+
+    {%- if blog.comments_enabled? -%}
+      <section class="article__comments" aria-labelledby="CommentsHeading">
+        <h2 class="h3" id="CommentsHeading">{{ 'blogs.comments.title' | t: count: article.comments_count }}</h2>
+        {%- paginate article.comments by 10 -%}
+          {%- for comment in article.comments -%}
+            <div class="article__comment">
+              <div class="rte">{{ comment.content }}</div>
+              <p class="muted">{{ comment.author | escape }} &middot; {{ comment.created_at | time_tag: format: 'date' }}</p>
+            </div>
+          {%- endfor -%}
+          {% render 'pagination', paginate: paginate %}
+        {%- endpaginate -%}
+        {%- form 'new_comment', article, class: 'article__comment-form' -%}
+          <h3>{{ 'blogs.comments.add' | t }}</h3>
+          {%- if form.posted_successfully? -%}
+            <p class="notice notice--success" role="status">
+              {%- if blog.moderated? -%}{{ 'blogs.comments.success_moderated' | t }}{%- else -%}{{ 'blogs.comments.success' | t }}{%- endif -%}
+            </p>
+          {%- endif -%}
+          {%- if form.errors -%}
+            <div class="notice notice--error" role="alert">{{ form.errors | default_errors }}</div>
+          {%- endif -%}
+          <div class="form-grid form-grid--2">
+            <div class="field">
+              <label for="CommentAuthor">{{ 'blogs.comments.name' | t }}</label>
+              <input class="field__input" type="text" id="CommentAuthor" name="comment[author]" autocomplete="name" required value="{{ form.author }}">
+            </div>
+            <div class="field">
+              <label for="CommentEmail">{{ 'blogs.comments.email' | t }}</label>
+              <input class="field__input" type="email" id="CommentEmail" name="comment[email]" autocomplete="email" required value="{{ form.email }}">
+            </div>
+            <div class="field form-grid__full">
+              <label for="CommentBody">{{ 'blogs.comments.message' | t }}</label>
+              <textarea class="field__input" id="CommentBody" name="comment[body]" required>{{ form.body }}</textarea>
+            </div>
+          </div>
+          {%- if blog.moderated? -%}<p class="muted">{{ 'blogs.comments.moderated' | t }}</p>{%- endif -%}
+          <button type="submit" class="button">{{ 'blogs.comments.post' | t }}</button>
+        {%- endform -%}
+      </section>
+    {%- endif -%}
+  </div>
+</article>
+
+{% stylesheet %}
+  .article__inner {
+    display: grid;
+    gap: 1.75rem;
+    max-width: calc(56rem + var(--page-margin) * 2);
+  }
+
+  .article__header {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .article__image {
+    aspect-ratio: 16 / 9;
+  }
+
+  .article__content {
+    font-size: 1.1rem;
+    line-height: 1.75;
+  }
+
+  .article__share {
+    justify-self: start;
+  }
+
+  .article__comments {
+    display: grid;
+    gap: 1.25rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .article__comment {
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .article__comment-form {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .article__comment-form .button {
+    justify-self: start;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Blog post",
+  "class": "section-main-article",
+  "settings": [{ "type": "checkbox", "id": "show_author", "label": "Show author", "default": true }]
+}
+{% endschema %}

@@ -1,25 +1,21 @@
-/*
- * ------------------------------------------------------------
- * IMPORTANT: The contents of this file are auto-generated.
- *
- * This file may be updated by the Shopify admin theme editor
- * or related systems. Please exercise caution as any changes
- * made to this file may be overwritten.
- * ------------------------------------------------------------
- */
 {
   "type": "footer",
-  "name": "t:general.footer",
+  "name": "Footer group",
   "sections": {
     "footer": {
       "type": "footer",
+      "blocks": {
+        "shop": { "type": "menu", "settings": { "heading": "Shop", "menu": "main-menu" } },
+        "help": { "type": "menu", "settings": { "heading": "Help", "menu": "footer" } },
+        "newsletter": { "type": "newsletter", "settings": { "heading": "Join the club", "text": "New drops, design tips and members-only offers." } }
+      },
+      "block_order": ["shop", "help", "newsletter"],
       "settings": {
-        "menu": "",
-        "show_payment_icons": true
+        "about": "<p>Custom tees, designed by you and printed with care.</p>",
+        "show_payment_icons": true,
+        "show_powered_by": false
       }
     }
   },
-  "order": [
-    "footer"
-  ]
+  "order": ["footer"]
 }

@@ -1,0 +1,56 @@
+<div class="section">
+  <div class="page-width">
+    <div class="newsletter-banner">
+      <div>
+        <h2>{{ section.settings.heading | escape }}</h2>
+        {%- if section.settings.text != blank -%}<div class="rte newsletter-banner__text">{{ section.settings.text }}</div>{%- endif -%}
+      </div>
+      {% render 'newsletter-form', form_id: 'NewsletterSection', button_class: 'button--light' %}
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .newsletter-banner {
+    display: grid;
+    gap: 1.5rem;
+    align-items: center;
+    padding: clamp(2rem, 5vw, 3.5rem);
+    border-radius: calc(var(--radius) * 1.5);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+
+  @media (min-width: 990px) {
+    .newsletter-banner {
+      grid-template-columns: 1fr 1fr;
+      gap: 3rem;
+    }
+  }
+
+  .newsletter-banner__text {
+    margin-top: 0.75rem;
+    opacity: 0.9;
+  }
+
+  .newsletter-banner .field__input {
+    border-color: transparent;
+  }
+
+  .newsletter-banner .notice--success {
+    background: rgba(255, 255, 255, 0.15);
+    color: inherit;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Newsletter",
+  "class": "section-newsletter",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Get 10% off your first tee" },
+    { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Join our list for new blanks, design ideas and members-only offers.</p>" }
+  ],
+  "presets": [{ "name": "Newsletter" }]
+}
+{% endschema %}

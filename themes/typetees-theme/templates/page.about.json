@@ -1,0 +1,43 @@
+{
+  "sections": {
+    "intro": {
+      "type": "rich-text",
+      "blocks": {
+        "heading": { "type": "heading", "settings": { "heading": "Every tee tells a story", "size": "h1" } },
+        "text": { "type": "text", "settings": { "text": "<p>Typetees started with a simple idea: the best shirt is the one you designed yourself. We make it easy to turn your words, logos and art into quality tees, printed on demand with care.</p>" } }
+      },
+      "block_order": ["heading", "text"],
+      "settings": { "alignment": "center", "background": "tint" }
+    },
+    "main": { "type": "main-page", "settings": { "narrow": true, "padding_bottom": 24 } },
+    "story": {
+      "type": "image-with-text",
+      "blocks": {
+        "p1": { "type": "point", "settings": { "text": "Printed to order, so nothing goes to waste" } },
+        "p2": { "type": "point", "settings": { "text": "Water-based, eco-friendly inks" } },
+        "p3": { "type": "point", "settings": { "text": "Real people checking every print" } }
+      },
+      "block_order": ["p1", "p2", "p3"],
+      "settings": {
+        "image_right": true,
+        "eyebrow": "Our promise",
+        "heading": "Made on demand, made to last",
+        "text": "<p>We only print what you order. That means less waste, and every shirt gets our full attention.</p>",
+        "button_label": "Start designing",
+        "button_link": "shopify://collections/all",
+        "tint": false
+      }
+    },
+    "values": {
+      "type": "multicolumn",
+      "blocks": {
+        "v1": { "type": "column", "settings": { "icon": "sparkles", "title": "Creativity first", "text": "<p>Tools that make anyone feel like a designer.</p>" } },
+        "v2": { "type": "column", "settings": { "icon": "heart", "title": "Quality you can feel", "text": "<p>Soft blanks and crisp, durable prints.</p>" } },
+        "v3": { "type": "column", "settings": { "icon": "shield", "title": "Here to help", "text": "<p>Real support from real people, every step of the way.</p>" } }
+      },
+      "block_order": ["v1", "v2", "v3"],
+      "settings": { "eyebrow": "", "heading": "What we believe", "text": "", "columns": 3, "numbered": false, "background": "tint", "button_label": "", "button_link": "" }
+    }
+  },
+  "order": ["intro", "main", "story", "values"]
+}

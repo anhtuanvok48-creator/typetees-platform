@@ -1,20 +1,10 @@
-/*
- * ------------------------------------------------------------
- * IMPORTANT: The contents of this file are auto-generated.
- *
- * This file may be updated by the Shopify admin theme editor
- * or related systems. Please exercise caution as any changes
- * made to this file may be overwritten.
- * ------------------------------------------------------------
- */
 {
   "sections": {
-    "main": {
-      "type": "cart",
-      "settings": {}
+    "main": { "type": "main-cart", "settings": {} },
+    "featured": {
+      "type": "featured-collection",
+      "settings": { "eyebrow": "", "heading": "Complete your look", "collection": "", "limit": 4, "columns": 4, "columns_mobile": "2", "show_view_all": false, "tint": true }
     }
   },
-  "order": [
-    "main"
-  ]
+  "order": ["main", "featured"]
 }

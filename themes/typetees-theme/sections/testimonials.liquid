@@ -1,0 +1,100 @@
+<div class="section{% if section.settings.tint %} section--tint{% endif %}">
+  <div class="page-width">
+    {%- if section.settings.heading != blank -%}
+      <div class="section-header section-header--center">
+        <h2>{{ section.settings.heading | escape }}</h2>
+      </div>
+    {%- endif -%}
+    <ul class="testimonials" role="list">
+      {%- for block in section.blocks -%}
+        <li class="testimonial" {{ block.shopify_attributes }}>
+          <div class="testimonial__stars" role="img" aria-label="{{ 'sections.testimonials.rating' | t: rating: block.settings.rating }}">
+            {%- for i in (1..5) -%}
+              <span{% if i > block.settings.rating %} class="is-empty"{% endif %} aria-hidden="true">&#9733;</span>
+            {%- endfor -%}
+          </div>
+          <blockquote class="testimonial__quote">{{ block.settings.quote }}</blockquote>
+          <p class="testimonial__author">
+            <strong>{{ block.settings.author | escape }}</strong>
+            {%- if block.settings.detail != blank -%}<span class="muted"> &middot; {{ block.settings.detail | escape }}</span>{%- endif -%}
+          </p>
+        </li>
+      {%- endfor -%}
+    </ul>
+  </div>
+</div>
+
+{% stylesheet %}
+  .testimonials {
+    display: grid;
+    gap: 1.25rem;
+    list-style: none;
+    padding: 0;
+  }
+
+  @media (min-width: 750px) {
+    .testimonials {
+      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    }
+  }
+
+  .testimonial {
+    display: grid;
+    gap: 1rem;
+    align-content: start;
+    padding: 1.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-background);
+  }
+
+  .testimonial__stars {
+    color: var(--color-primary);
+    letter-spacing: 0.1em;
+  }
+
+  .testimonial__stars .is-empty {
+    color: var(--color-border);
+  }
+
+  .testimonial__stars span {
+    display: inline;
+  }
+
+  .testimonial__quote {
+    font-size: 1.05rem;
+  }
+
+  .testimonial__quote p {
+    margin: 0;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Testimonials",
+  "class": "section-testimonials",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Loved by makers" },
+    { "type": "checkbox", "id": "tint", "label": "Soft green background", "default": true }
+  ],
+  "blocks": [
+    {
+      "type": "testimonial",
+      "name": "Testimonial",
+      "settings": [
+        { "type": "richtext", "id": "quote", "label": "Quote", "default": "<p>The customizer was so easy and the print came out crisp. Ordering more for the whole team.</p>" },
+        { "type": "text", "id": "author", "label": "Name", "default": "Alex P." },
+        { "type": "text", "id": "detail", "label": "Detail", "default": "Verified buyer" },
+        { "type": "range", "id": "rating", "label": "Rating", "min": 1, "max": 5, "step": 1, "default": 5 }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Testimonials",
+      "blocks": [{ "type": "testimonial" }, { "type": "testimonial" }, { "type": "testimonial" }]
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,29 @@
+<div class="section">
+  <div class="page-width">
+    <div class="empty-state">
+      <span class="empty-state__icon">{% render 'icon', name: 'search' %}</span>
+      <p class="eyebrow">404</p>
+      <h1>{{ 'templates.404.title' | t }}</h1>
+      <p>{{ 'templates.404.subtext' | t }}</p>
+      <form action="{{ routes.search_url }}" method="get" role="search" class="search-field not-found__search">
+        <label class="visually-hidden" for="NotFoundSearch">{{ 'search.general.label' | t }}</label>
+        {%- render 'icon', name: 'search', class: 'search-field__icon' -%}
+        <input id="NotFoundSearch" class="search-field__input" type="search" name="q" placeholder="{{ 'search.general.placeholder' | t }}">
+      </form>
+      <a class="button" href="{{ routes.all_products_collection_url }}">{{ 'cart.general.continue_shopping' | t }}</a>
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .not-found__search {
+    width: min(26rem, 100%);
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "404 page",
+  "class": "section-main-404"
+}
+{% endschema %}

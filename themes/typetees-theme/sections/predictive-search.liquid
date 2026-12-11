@@ -1,0 +1,128 @@
+{%- if predictive_search.performed -%}
+  {%- liquid
+    assign res = predictive_search.resources
+    assign total = res.products.size | plus: res.collections.size | plus: res.pages.size | plus: res.articles.size
+  -%}
+  <div data-predictive-content>
+    <span hidden data-results-label>{{ 'search.general.results_count' | t: count: total, terms: predictive_search.terms }}</span>
+    {%- if total == 0 -%}
+      <p class="predictive__empty">{{ 'search.general.no_results_html' | t: terms: predictive_search.terms }}</p>
+    {%- endif -%}
+    {%- if res.products.size > 0 -%}
+      <h3 class="predictive__heading" id="PredictiveProducts">{{ 'search.general.products' | t }}</h3>
+      <ul class="predictive__list" role="listbox" aria-labelledby="PredictiveProducts">
+        {%- for product in res.products -%}
+          <li role="option" id="PredictiveProduct-{{ forloop.index }}" aria-selected="false">
+            <a class="predictive__item" href="{{ product.url }}" tabindex="-1">
+              <span class="predictive__thumb">
+                {%- if product.featured_media -%}
+                  {{ product.featured_media | image_url: width: 120, height: 120, crop: 'center' | image_tag: alt: '' }}
+                {%- endif -%}
+              </span>
+              <span>
+                <span class="predictive__title">{{ product.title | escape }}</span>
+                {% render 'price', product: product, show_from: true %}
+              </span>
+            </a>
+          </li>
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
+    {%- liquid
+      assign links = res.collections | concat: res.pages | concat: res.articles
+    -%}
+    {%- if links.size > 0 -%}
+      <h3 class="predictive__heading" id="PredictiveLinks">{{ 'search.general.suggestions' | t }}</h3>
+      <ul class="predictive__list" role="listbox" aria-labelledby="PredictiveLinks">
+        {%- for item in links -%}
+          <li role="option" id="PredictiveLink-{{ forloop.index }}" aria-selected="false">
+            <a class="predictive__item predictive__item--link" href="{{ item.url }}" tabindex="-1">{{ item.title | escape }}</a>
+          </li>
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
+    <ul class="predictive__list" role="listbox" aria-label="{{ 'search.general.title' | t }}">
+      <li role="option" id="PredictiveSearchAll" aria-selected="false">
+        <a class="predictive__all" href="{{ routes.search_url }}?q={{ predictive_search.terms | url_encode }}&options%5Bprefix%5D=last" tabindex="-1">
+          {{- 'search.general.search_for' | t: terms: predictive_search.terms -}}
+          {%- render 'icon', name: 'arrow-right', class: 'icon--small' -%}
+        </a>
+      </li>
+    </ul>
+  </div>
+{%- endif -%}
+
+{% stylesheet %}
+  .predictive__heading {
+    padding: 0.9rem 1rem 0.4rem;
+    font-family: var(--font-body-family);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .predictive__list {
+    list-style: none;
+    padding: 0 0.5rem;
+  }
+
+  .predictive__item {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.5rem;
+    border-radius: calc(var(--radius) * 0.6);
+    text-decoration: none;
+    font-size: 0.9rem;
+  }
+
+  .predictive__item .price {
+    font-size: 0.85rem;
+  }
+
+  [aria-selected='true'] > .predictive__item,
+  [aria-selected='true'] > .predictive__all,
+  .predictive__item:hover {
+    background: var(--color-tint);
+  }
+
+  .predictive__thumb {
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+    border-radius: calc(var(--radius) * 0.5);
+    overflow: hidden;
+    background: var(--color-tint);
+  }
+
+  .predictive__title {
+    display: block;
+    font-weight: 600;
+  }
+
+  .predictive__all {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0.5rem 0;
+    padding: 0.75rem 0.5rem;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .predictive__empty {
+    padding: 1rem;
+    color: var(--color-muted);
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Predictive search",
+  "settings": []
+}
+{% endschema %}

@@ -1,0 +1,33 @@
+<div class="section page-content" style="--section-pb: {{ section.settings.padding_bottom }}px;">
+  <div class="page-width page-content__inner{% if section.settings.narrow %} page-content__inner--narrow{% endif %}">
+    <h1 class="page-content__title">{{ page.title | escape }}</h1>
+    {%- if page.content != blank -%}
+      <div class="rte page-content__body">{{ page.content }}</div>
+    {%- endif -%}
+  </div>
+</div>
+
+{% stylesheet %}
+  .page-content__inner--narrow {
+    max-width: calc(48rem + var(--page-margin) * 2);
+  }
+
+  .page-content__title {
+    margin-bottom: 1.5rem;
+  }
+
+  .page-content__body {
+    font-size: 1.05rem;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Page content",
+  "class": "section-main-page",
+  "settings": [
+    { "type": "checkbox", "id": "narrow", "label": "Narrow width", "default": true },
+    { "type": "range", "id": "padding_bottom", "label": "Bottom spacing", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 }
+  ]
+}
+{% endschema %}

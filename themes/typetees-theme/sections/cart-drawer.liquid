@@ -1,0 +1,73 @@
+<theme-drawer id="CartDrawer" data-cart-section="{{ section.id }}">
+  <dialog class="drawer" aria-labelledby="CartDrawerTitle">
+    <div data-swap="drawer">
+      <div class="drawer__header">
+        <h2 class="h4" id="CartDrawerTitle">
+          {{ 'cart.general.title' | t }}
+          {%- if cart.item_count > 0 %} <span class="muted">({{ cart.item_count }})</span>{% endif -%}
+        </h2>
+        <button type="button" class="icon-button" data-drawer-close>
+          {%- render 'icon', name: 'close' -%}
+          <span class="visually-hidden">{{ 'accessibility.close' | t }}</span>
+        </button>
+      </div>
+      {%- if cart.item_count > 0 -%}
+        <div class="drawer__body">
+          <form action="{{ routes.cart_url }}" method="post" id="CartForm" novalidate>
+            <cart-items>
+              <ul class="cart-lines" role="list">
+                {%- for item in cart.items -%}
+                  {% render 'cart-line', item: item, index: forloop.index %}
+                {%- endfor -%}
+              </ul>
+            </cart-items>
+          </form>
+        </div>
+        <div class="drawer__footer">
+          {% render 'cart-summary', show_note: settings.cart_show_note %}
+          <a class="cart-drawer__view" href="{{ routes.cart_url }}">{{ 'cart.general.view_cart' | t }}</a>
+        </div>
+      {%- else -%}
+        <div class="drawer__body">
+          <div class="empty-state">
+            <span class="empty-state__icon">{% render 'icon', name: 'cart' %}</span>
+            <h3>{{ 'cart.general.empty' | t }}</h3>
+            <p>{{ 'cart.general.empty_text' | t }}</p>
+            <a class="button" href="{{ section.settings.empty_link | default: routes.all_products_collection_url }}">
+              {{- 'cart.general.continue_shopping' | t -}}
+            </a>
+          </div>
+        </div>
+      {%- endif -%}
+    </div>
+  </dialog>
+</theme-drawer>
+
+{% stylesheet %}
+  #CartDrawer [data-swap='drawer'] {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  #CartDrawer .drawer__footer .cart-totals {
+    gap: 0.75rem;
+  }
+
+  .cart-drawer__view {
+    display: block;
+    margin-top: 0.75rem;
+    text-align: center;
+    font-size: 0.9rem;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Cart drawer",
+  "settings": [
+    { "type": "url", "id": "empty_link", "label": "Empty cart button link" }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,100 @@
+<div class="section" data-facets-root>
+  <div class="page-width">
+    <div class="search-page__header">
+      <h1>{{ 'search.general.title' | t }}</h1>
+      <form action="{{ routes.search_url }}" method="get" role="search" class="search-field search-page__form">
+        <label class="visually-hidden" for="SearchPage">{{ 'search.general.label' | t }}</label>
+        {%- render 'icon', name: 'search', class: 'search-field__icon' -%}
+        <input id="SearchPage" class="search-field__input" type="search" name="q" value="{{ search.terms | escape }}" placeholder="{{ 'search.general.placeholder' | t }}">
+        <input type="hidden" name="options[prefix]" value="last">
+        <button type="submit" class="button button--small">{{ 'search.general.submit' | t }}</button>
+      </form>
+    </div>
+    <div data-swap="results">
+      {%- if search.performed -%}
+        {%- paginate search.results by section.settings.per_page -%}
+          {%- if search.filters.size > 0 or search.results_count > 0 -%}
+            {% render 'facets', results: search, section_id: section.id, terms: search.terms %}
+          {%- endif -%}
+          <div class="product-results">
+            {%- if search.results_count > 0 -%}
+              <ul class="grid" role="list" style="--cols: 4; --cols-tablet: 3; --cols-mobile: 2;">
+                {%- for item in search.results -%}
+                  <li>
+                    {%- case item.object_type -%}
+                      {%- when 'product' -%}
+                        {% render 'product-card', product: item %}
+                      {%- when 'article' -%}
+                        {% render 'article-card', article: item %}
+                      {%- else -%}
+                        <a class="search-page__result" href="{{ item.url }}">
+                          <span class="eyebrow">{{ 'search.general.page' | t }}</span>
+                          <span class="h4">{{ item.title | escape }}</span>
+                          <span class="muted">{{ item.content | strip_html | truncatewords: 20 }}</span>
+                        </a>
+                    {%- endcase -%}
+                  </li>
+                {%- endfor -%}
+              </ul>
+              {% render 'pagination', paginate: paginate %}
+            {%- else -%}
+              <div class="empty-state">
+                <span class="empty-state__icon">{% render 'icon', name: 'search' %}</span>
+                <h2 class="h3">{{ 'search.general.no_results_html' | t: terms: search.terms }}</h2>
+                <p>{{ 'search.general.no_results_text' | t }}</p>
+              </div>
+            {%- endif -%}
+          </div>
+        {%- endpaginate -%}
+      {%- else -%}
+        <div class="empty-state">
+          <span class="empty-state__icon">{% render 'icon', name: 'search' %}</span>
+          <p>{{ 'search.general.prompt' | t }}</p>
+        </div>
+      {%- endif -%}
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .search-page__header {
+    display: grid;
+    gap: 1.25rem;
+    justify-items: center;
+    margin-bottom: 2.5rem;
+    text-align: center;
+  }
+
+  .search-page__form {
+    width: min(36rem, 100%);
+    gap: 0.5rem;
+  }
+
+  .search-page__form .search-field__input {
+    min-height: 3rem;
+  }
+
+  .search-page__result {
+    display: grid;
+    gap: 0.4rem;
+    height: 100%;
+    padding: 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    text-decoration: none;
+  }
+
+  .search-page__result:hover {
+    border-color: var(--color-primary);
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Search results",
+  "class": "section-main-search",
+  "settings": [
+    { "type": "range", "id": "per_page", "label": "Results per page", "min": 8, "max": 48, "step": 4, "default": 24 }
+  ]
+}
+{% endschema %}

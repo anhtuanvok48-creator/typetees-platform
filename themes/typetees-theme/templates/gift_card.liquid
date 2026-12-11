@@ -3,70 +3,71 @@
 <!doctype html>
 <html lang="{{ request.locale.iso_code }}">
   <head>
-    {% # Inlined CSS Variables %}
-    {% render 'css-variables' %}
-
-    {% # Load and preload the critical CSS %}
-    {{ 'critical.css' | asset_url | stylesheet_tag: preload: true }}
-
-    {% # Social, title, etc. %}
     {% render 'meta-tags' %}
-
+    {% render 'css-variables' %}
+    {{ 'critical.css' | asset_url | stylesheet_tag: preload: true }}
+    {{ 'base.css' | asset_url | stylesheet_tag }}
     {% style %}
-      main {
-        text-align: center;
+      .gift-card {
+        display: grid;
+        place-items: center;
+        min-height: 100svh;
+        padding: 2rem var(--page-margin);
+        background: var(--color-tint);
       }
-      main img {
-        display: unset;
+      .gift-card__card {
+        display: grid;
+        gap: 1rem;
+        justify-items: center;
+        width: min(30rem, 100%);
+        padding: 2.5rem;
+        border-radius: calc(var(--radius) * 1.5);
+        background: var(--color-background);
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(10, 40, 20, 0.08);
+      }
+      .gift-card__code {
+        padding: 0.75rem 1.25rem;
+        border: 2px dashed var(--color-primary);
+        border-radius: var(--radius);
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+      }
+      @media print {
+        .gift-card__actions {
+          display: none;
+        }
       }
     {% endstyle %}
-
     {{ content_for_header }}
   </head>
 
   <body>
-    <main>
-      <div class="shopify-section">
+    <main class="gift-card">
+      <div class="gift-card__card">
+        <span class="eyebrow">{{ shop.name | escape }}</span>
+        <img src="{{ 'gift-card/card.svg' | shopify_asset_url }}" alt="{{ 'gift_card.card' | t }}" width="240" height="160">
         <h1>{{ gift_card.balance | money }}</h1>
-
-        {% if gift_card.enabled == false or gift_card.expired %}
-          <p>{{ 'gift_card.expired' | t }}</p>
-        {% endif %}
-
-        {% if gift_card.expires_on %}
-          {% assign expires_on = gift_card.expires_on | date: '%B %e, %Y' %}
-          <p>
-            {{ 'gift_card.expires_on' | t: expires_on: expires_on }}
-          </p>
-        {% endif %}
-
-        <p>
-          {% if settings.logo %}
-            {{ settings.logo | image_url: width: 300 | image_tag: alt: shop.name }}
-          {% else %}
-            <img
-              src="{{ 'gift-card/card.svg' | shopify_asset_url }}"
-              alt="{{ 'gift_card.card' | t }}"
-              width="300"
-              height="200"
-            >
-          {% endif %}
-        </p>
-
-        <h2>{{ shop.name }}</h2>
+        {%- if gift_card.balance != gift_card.initial_value -%}
+          <p class="muted">{{ 'gift_card.initial_value' | t: value: gift_card.initial_value | money }}</p>
+        {%- endif -%}
+        {%- if gift_card.enabled == false or gift_card.expired -%}
+          <p class="notice notice--error">{{ 'gift_card.expired' | t }}</p>
+        {%- elsif gift_card.expires_on -%}
+          {%- assign expires_on = gift_card.expires_on | date: '%B %e, %Y' -%}
+          <p class="muted">{{ 'gift_card.expires_on' | t: expires_on: expires_on }}</p>
+        {%- endif -%}
         <p>{{ 'gift_card.use_at_checkout' | t }}</p>
-        <p>{{ gift_card.code | format_code }}</p>
-
-        {% if gift_card.pass_url %}
-          <a href="{{ gift_card.pass_url }}">
-            <img
-              src="{{ 'gift-card/add-to-apple-wallet.svg' | shopify_asset_url }}"
-              alt="{{ 'gift_card.add_to_apple_wallet' | t }}"
-              width="200"
-              height="60"
-            >
-          </a>
-        {% endif %}
+        <p class="gift-card__code">{{ gift_card.code | format_code }}</p>
+        <div class="gift-card__actions">
+          {%- if gift_card.pass_url -%}
+            <a href="{{ gift_card.pass_url }}">
+              <img src="{{ 'gift-card/add-to-apple-wallet.svg' | shopify_asset_url }}" alt="{{ 'gift_card.add_to_apple_wallet' | t }}" width="200" height="60">
+            </a>
+          {%- endif -%}
+          <a class="button" href="{{ shop.url }}">{{ 'gift_card.shop' | t }}</a>
+        </div>
       </div>
     </main>
   </body>

@@ -1,0 +1,47 @@
+{% doc %}
+  Renders a blog article card.
+
+  @param {article} article - The article
+
+  @example
+  {% render 'article-card', article: article %}
+{% enddoc %}
+
+<article class="card article-card">
+  <div class="media article-card__media">
+    {%- if article.image -%}
+      {{ article.image | image_url: width: 900 | image_tag: loading: 'lazy', sizes: '(min-width: 990px) 33vw, (min-width: 750px) 50vw, 100vw', widths: '400, 600, 900', alt: article.image.alt }}
+    {%- else -%}
+      {{ 'lifestyle-2' | placeholder_svg_tag: 'placeholder' }}
+    {%- endif -%}
+  </div>
+  <div class="card__content">
+    <p class="article-card__meta">{{ article.published_at | time_tag: format: 'date' }}</p>
+    <h3 class="card__title article-card__title">
+      <a class="card__link" href="{{ article.url }}">{{ article.title | escape }}</a>
+    </h3>
+    <p class="muted">
+      {%- if article.excerpt != blank -%}
+        {{ article.excerpt | strip_html | truncatewords: 24 }}
+      {%- else -%}
+        {{ article.content | strip_html | truncatewords: 24 }}
+      {%- endif -%}
+    </p>
+  </div>
+</article>
+
+{% stylesheet %}
+  .article-card__media {
+    aspect-ratio: 16 / 10;
+  }
+
+  .article-card__meta {
+    font-size: 0.85rem;
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+
+  .article-card__title {
+    font-size: 1.2rem;
+  }
+{% endstylesheet %}

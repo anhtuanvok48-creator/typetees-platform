@@ -1,0 +1,135 @@
+<div class="collection-hero{% if collection.image %} collection-hero--image{% endif %}">
+  <div class="page-width collection-hero__inner">
+    <nav aria-label="{{ 'general.breadcrumbs' | t }}">
+      <ol class="breadcrumbs">
+        <li><a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a></li>
+        <li><a href="{{ routes.collections_url }}">{{ 'collections.general.title' | t }}</a></li>
+      </ol>
+    </nav>
+    <h1>{{ collection.title | escape }}</h1>
+    {%- if section.settings.show_description and collection.description != blank -%}
+      <div class="rte collection-hero__text">{{ collection.description }}</div>
+    {%- endif -%}
+  </div>
+  {%- if collection.image and section.settings.show_image -%}
+    <div class="collection-hero__media">
+      {{ collection.image | image_url: width: 2000 | image_tag: loading: 'eager', sizes: '100vw', widths: '750, 1100, 1500, 2000', alt: '' }}
+    </div>
+  {%- endif -%}
+</div>
+
+<div class="section" style="--section-pt: 2rem;" data-facets-root>
+  <div class="page-width" data-swap="results">
+    {%- paginate collection.products by section.settings.per_page -%}
+      {%- if section.settings.enable_filters -%}
+        {% render 'facets', results: collection, section_id: section.id %}
+      {%- endif -%}
+      <div class="product-results">
+        {%- if collection.products.size > 0 -%}
+          <ul class="grid" role="list" style="--cols: {{ section.settings.columns }}; --cols-tablet: 3; --cols-mobile: {{ section.settings.columns_mobile }};">
+            {%- for product in collection.products -%}
+              {%- assign lazy = true -%}
+              {%- if forloop.index <= 4 -%}{%- assign lazy = false -%}{%- endif -%}
+              <li>{% render 'product-card', product: product, lazy: lazy %}</li>
+            {%- endfor -%}
+          </ul>
+          {% render 'pagination', paginate: paginate %}
+        {%- else -%}
+          <div class="empty-state">
+            <span class="empty-state__icon">{% render 'icon', name: 'shirt' %}</span>
+            {%- if collection.filters.size > 0 and collection.products_count == 0 and collection.all_products_count > 0 -%}
+              <h2 class="h3">{{ 'collections.general.no_matches' | t }}</h2>
+              <a class="button button--secondary" href="{{ collection.url }}" data-facet-link>{{ 'collections.filters.clear_all' | t }}</a>
+            {%- else -%}
+              <h2 class="h3">{{ 'collections.general.empty' | t }}</h2>
+              <a class="button" href="{{ routes.all_products_collection_url }}">{{ 'cart.general.continue_shopping' | t }}</a>
+            {%- endif -%}
+          </div>
+        {%- endif -%}
+      </div>
+    {%- endpaginate -%}
+  </div>
+</div>
+
+{% stylesheet %}
+  .collection-hero {
+    position: relative;
+    display: grid;
+    background: var(--color-tint);
+  }
+
+  .collection-hero__inner {
+    display: grid;
+    gap: 0.75rem;
+    padding-block: 2.5rem;
+  }
+
+  .collection-hero--image {
+    color: #fff;
+    background: var(--color-primary-dark);
+  }
+
+  .collection-hero--image .collection-hero__inner,
+  .collection-hero--image .collection-hero__media {
+    grid-area: 1 / 1;
+  }
+
+  .collection-hero--image .collection-hero__inner {
+    position: relative;
+    z-index: 1;
+    padding-block: 5rem 3rem;
+  }
+
+  .collection-hero--image .breadcrumbs {
+    color: inherit;
+    opacity: 0.85;
+  }
+
+  .collection-hero__media {
+    position: relative;
+  }
+
+  .collection-hero__media img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .collection-hero__media::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgba(8, 30, 16, 0.65), rgba(8, 30, 16, 0.2));
+  }
+
+  .collection-hero__text {
+    max-width: 42rem;
+    opacity: 0.9;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Product grid",
+  "class": "section-main-collection",
+  "settings": [
+    { "type": "range", "id": "per_page", "label": "Products per page", "min": 8, "max": 48, "step": 4, "default": 24 },
+    { "type": "range", "id": "columns", "label": "Columns on desktop", "min": 2, "max": 5, "step": 1, "default": 4 },
+    {
+      "type": "select",
+      "id": "columns_mobile",
+      "label": "Columns on mobile",
+      "options": [
+        { "value": "1", "label": "1" },
+        { "value": "2", "label": "2" }
+      ],
+      "default": "2"
+    },
+    { "type": "checkbox", "id": "enable_filters", "label": "Enable filtering and sorting", "default": true, "info": "Configure filters with the Search & Discovery app." },
+    { "type": "checkbox", "id": "show_description", "label": "Show collection description", "default": true },
+    { "type": "checkbox", "id": "show_image", "label": "Show collection image", "default": true }
+  ]
+}
+{% endschema %}

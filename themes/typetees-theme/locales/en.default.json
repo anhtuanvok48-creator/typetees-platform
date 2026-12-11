@@ -1,52 +1,205 @@
 {
-  "404": {
-    "title": "404",
-    "not_found": "Page not found.",
-    "back_to_shopping": "Back to shopping"
+  "accessibility": {
+    "close": "Close",
+    "skip_to_content": "Skip to content"
   },
-  "blog": {
-    "article_comments": "Comments",
-    "article_metadata_html": "{{ date }} by {{ author }}",
-    "comment_form_body": "Comment",
-    "comment_form_email": "Email",
-    "comment_form_name": "Name",
-    "comment_form_submit": "Post",
-    "comment_form_title": "Add a comment"
+  "general": {
+    "home": "Home",
+    "breadcrumbs": "Breadcrumbs",
+    "pagination": {
+      "label": "Pagination",
+      "next": "Next page",
+      "previous": "Previous page",
+      "page": "Page {{ number }}"
+    },
+    "share": {
+      "label": "Share",
+      "copied": "Link copied"
+    }
   },
-  "cart": {
-    "checkout": "Checkout",
-    "title": "Cart",
-    "update": "Update",
-    "remove": "Remove"
+  "templates": {
+    "404": {
+      "title": "Page not found",
+      "subtext": "The page you're looking for has moved or doesn't exist. Try a search, or keep shopping."
+    }
   },
-  "customers": {
-    "login": {
-      "email": "Email",
-      "password": "Password",
-      "submit": "Sign in",
-      "title": "Login"
+  "sections": {
+    "announcement": {
+      "label": "Announcements"
+    },
+    "header": {
+      "menu": "Menu",
+      "main_navigation": "Main navigation",
+      "view_all": "All {{ title }}"
+    },
+    "featured_collection": {
+      "view_all": "View all",
+      "placeholder_title": "Your product's name"
+    },
+    "collection_list": {
+      "view_all": "All collections",
+      "placeholder_title": "Collection title"
+    },
+    "testimonials": {
+      "rating": "{{ rating }} out of 5 stars"
+    }
+  },
+  "products": {
+    "price": {
+      "regular_price": "Regular price",
+      "sale_price": "Sale price",
+      "from_price_html": "From {{ price }}"
+    },
+    "product": {
+      "add_to_cart": "Add to cart",
+      "added": "Added to your cart",
+      "sold_out": "Sold out",
+      "unavailable": "Unavailable",
+      "on_sale": "Sale",
+      "customizable": "Customizable",
+      "gallery": "Product images",
+      "show_media": "Show image {{ number }}",
+      "quantity": "Quantity",
+      "increase": "Increase quantity",
+      "decrease": "Decrease quantity",
+      "in_stock": "In stock, ready to print",
+      "low_stock": {
+        "one": "Only {{ count }} left",
+        "other": "Only {{ count }} left"
+      },
+      "taxes_included": "Taxes included.",
+      "shipping_policy_html": "<a href=\"{{ link }}\">Shipping</a> calculated at checkout."
     }
   },
   "collections": {
-    "title": "Collections"
+    "general": {
+      "title": "Collections",
+      "empty": "No products here yet",
+      "no_matches": "No products match these filters",
+      "product_count": {
+        "one": "{{ count }} product",
+        "other": "{{ count }} products"
+      }
+    },
+    "filters": {
+      "title": "Filter",
+      "apply": "Apply",
+      "clear_all": "Clear all",
+      "remove": "Remove filter",
+      "from": "From",
+      "to": "To"
+    },
+    "sorting": {
+      "title": "Sort by"
+    }
   },
-  "gift_card": {
-    "add_to_apple_wallet": "Add to Apple Wallet",
-    "card": "Gift card",
-    "expired": "This gift card has expired",
-    "expires_on": "Expires on {{ expires_on }}",
-    "use_at_checkout": "Use this gift card at checkout"
-  },
-  "password": {
-    "title": "This shop is private",
-    "password": "Password",
-    "enter": "Enter"
+  "cart": {
+    "general": {
+      "title": "Your cart",
+      "checkout": "Check out",
+      "continue_shopping": "Continue shopping",
+      "view_cart": "View cart",
+      "empty": "Your cart is empty",
+      "empty_text": "Find a tee you love and make it yours with our live designer.",
+      "login_html": "Have an account? <a href=\"{{ link }}\">Log in</a> to check out faster.",
+      "subtotal": "Subtotal",
+      "summary": "Order summary",
+      "taxes_and_shipping": "Taxes, discounts and shipping calculated at checkout.",
+      "note": "Order note",
+      "update": "Update cart",
+      "custom_design": "Custom design",
+      "quantity_for": "Quantity for {{ product }}",
+      "increase": "Increase quantity for {{ product }}",
+      "decrease": "Decrease quantity for {{ product }}",
+      "remove_item": "Remove {{ product }}",
+      "error": "Something went wrong. Please try again.",
+      "quantity_error": "Not enough stock to add that many.",
+      "free_shipping_remaining_html": "You're <strong>{{ amount }}</strong> away from free shipping",
+      "free_shipping_unlocked": "You've unlocked free shipping!",
+      "secure_checkout": "Secure checkout",
+      "tracked_shipping": "Tracked shipping on every order"
+    }
   },
   "search": {
-    "title": "Search",
-    "placeholder": "Search articles, pages, or products",
-    "submit": "Search",
-    "no_results_html": "No results found for {{ terms }}",
-    "results_for_html": "{{ count }} results found for {{ terms }}"
+    "general": {
+      "title": "Search",
+      "label": "Search the store",
+      "placeholder": "Search tees, collections and more",
+      "submit": "Search",
+      "products": "Products",
+      "suggestions": "Suggestions",
+      "page": "Page",
+      "prompt": "Search for products, collections, pages and articles.",
+      "search_for": "Search for “{{ terms }}”",
+      "no_results_html": "No results for “{{ terms }}”",
+      "no_results_text": "Check the spelling or try a more general term.",
+      "results_count": {
+        "one": "{{ count }} result for “{{ terms }}”",
+        "other": "{{ count }} results for “{{ terms }}”"
+      }
+    }
+  },
+  "blogs": {
+    "general": {
+      "all": "All",
+      "empty": "No posts yet. Check back soon."
+    },
+    "article": {
+      "meta_html": "{{ date }}"
+    },
+    "comments": {
+      "title": {
+        "one": "{{ count }} comment",
+        "other": "{{ count }} comments"
+      },
+      "add": "Leave a comment",
+      "name": "Name",
+      "email": "Email",
+      "message": "Comment",
+      "post": "Post comment",
+      "moderated": "Comments are moderated before they appear.",
+      "success": "Thanks! Your comment was posted.",
+      "success_moderated": "Thanks! Your comment will appear once it's approved."
+    }
+  },
+  "contact": {
+    "form": {
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "order": "Order number",
+      "message": "Message",
+      "send": "Send message",
+      "success": "Thanks for reaching out. We'll get back to you within one business day.",
+      "error_heading": "Please check the following:"
+    }
+  },
+  "newsletter": {
+    "label": "Email",
+    "placeholder": "Your email",
+    "button": "Subscribe",
+    "success": "Thanks for subscribing!"
+  },
+  "customer": {
+    "account": {
+      "title": "Account"
+    },
+    "login": {
+      "title": "Log in"
+    }
+  },
+  "gift_card": {
+    "card": "Gift card",
+    "shop": "Start shopping",
+    "initial_value": "Original value {{ value }}",
+    "add_to_apple_wallet": "Add to Apple Wallet",
+    "expired": "This gift card has expired",
+    "expires_on": "Expires on {{ expires_on }}",
+    "use_at_checkout": "Use this code at checkout"
+  },
+  "password": {
+    "enter_using_password": "Enter using password",
+    "password": "Password",
+    "enter": "Enter"
   }
 }

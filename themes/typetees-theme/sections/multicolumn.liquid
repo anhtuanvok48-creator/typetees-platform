@@ -1,0 +1,196 @@
+<div class="section{% if section.settings.background == 'tint' %} section--tint{% elsif section.settings.background == 'primary' %} section--primary{% endif %}">
+  <div class="page-width">
+    {%- if section.settings.heading != blank -%}
+      <div class="section-header section-header--center">
+        {%- if section.settings.eyebrow != blank -%}<span class="eyebrow">{{ section.settings.eyebrow | escape }}</span>{%- endif -%}
+        <h2>{{ section.settings.heading | escape }}</h2>
+        {%- if section.settings.text != blank -%}<p>{{ section.settings.text | escape }}</p>{%- endif -%}
+      </div>
+    {%- endif -%}
+    <ul class="columns{% if section.settings.numbered %} columns--numbered{% endif %}" role="list" style="--cols: {{ section.settings.columns }};">
+      {%- for block in section.blocks -%}
+        <li class="column" {{ block.shopify_attributes }}>
+          {%- if block.settings.image -%}
+            <div class="media column__image">
+              {{ block.settings.image | image_url: width: 800 | image_tag: loading: 'lazy', sizes: '(min-width: 990px) 33vw, 100vw', widths: '400, 600, 800' }}
+            </div>
+          {%- elsif section.settings.numbered -%}
+            <span class="column__number" aria-hidden="true">{{ forloop.index }}</span>
+          {%- elsif block.settings.icon != 'none' -%}
+            <span class="column__icon">{% render 'icon', name: block.settings.icon %}</span>
+          {%- endif -%}
+          <h3 class="column__title">{{ block.settings.title | escape }}</h3>
+          {%- if block.settings.text != blank -%}
+            <div class="rte column__text">{{ block.settings.text }}</div>
+          {%- endif -%}
+          {%- if block.settings.link_label != blank -%}
+            <a class="column__link" href="{{ block.settings.link }}">
+              {{- block.settings.link_label | escape -}}
+              {%- render 'icon', name: 'arrow-right', class: 'icon--small' -%}
+            </a>
+          {%- endif -%}
+        </li>
+      {%- endfor -%}
+    </ul>
+    {%- if section.settings.button_label != blank -%}
+      <div class="columns__cta">
+        <a class="button{% if section.settings.background == 'primary' %} button--light{% endif %}" href="{{ section.settings.button_link }}">{{ section.settings.button_label | escape }}</a>
+      </div>
+    {%- endif -%}
+  </div>
+</div>
+
+{% stylesheet %}
+  .columns {
+    display: grid;
+    gap: 2rem;
+    list-style: none;
+    padding: 0;
+  }
+
+  @media (min-width: 750px) {
+    .columns {
+      grid-template-columns: repeat(min(var(--cols), 2), 1fr);
+    }
+  }
+
+  @media (min-width: 990px) {
+    .columns {
+      grid-template-columns: repeat(var(--cols), 1fr);
+    }
+  }
+
+  .column {
+    display: grid;
+    gap: 0.75rem;
+    align-content: start;
+  }
+
+  .column__image {
+    aspect-ratio: 4 / 3;
+    margin-bottom: 0.5rem;
+  }
+
+  .column__icon,
+  .column__number {
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 50%;
+    background: var(--color-tint);
+    color: var(--color-primary);
+  }
+
+  .section--tint .column__icon,
+  .section--tint .column__number {
+    background: var(--color-background);
+  }
+
+  .section--primary .column__icon,
+  .section--primary .column__number {
+    background: rgba(255, 255, 255, 0.14);
+    color: inherit;
+  }
+
+  .column__number {
+    font-family: var(--font-heading-family);
+    font-weight: var(--font-heading-weight);
+    font-size: 1.3rem;
+  }
+
+  .column__title {
+    font-size: 1.2rem;
+  }
+
+  .column__text {
+    color: var(--color-muted);
+  }
+
+  .section--primary .column__text {
+    color: inherit;
+    opacity: 0.85;
+  }
+
+  .column__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    text-decoration: none;
+  }
+
+  .section--primary .column__link {
+    color: inherit;
+  }
+
+  .columns__cta {
+    display: flex;
+    justify-content: center;
+    margin-top: 2.5rem;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Multicolumn",
+  "class": "section-multicolumn",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "How it works" },
+    { "type": "text", "id": "text", "label": "Subheading" },
+    { "type": "range", "id": "columns", "label": "Columns on desktop", "min": 2, "max": 4, "step": 1, "default": 3 },
+    { "type": "checkbox", "id": "numbered", "label": "Show step numbers instead of icons", "default": false },
+    {
+      "type": "select",
+      "id": "background",
+      "label": "Background",
+      "options": [
+        { "value": "none", "label": "White" },
+        { "value": "tint", "label": "Soft green" },
+        { "value": "primary", "label": "Brand green" }
+      ],
+      "default": "none"
+    },
+    { "type": "text", "id": "button_label", "label": "Button label" },
+    { "type": "url", "id": "button_link", "label": "Button link" }
+  ],
+  "blocks": [
+    {
+      "type": "column",
+      "name": "Column",
+      "settings": [
+        {
+          "type": "select",
+          "id": "icon",
+          "label": "Icon",
+          "options": [
+            { "value": "none", "label": "None" },
+            { "value": "brush", "label": "Brush" },
+            { "value": "shirt", "label": "Shirt" },
+            { "value": "truck", "label": "Truck" },
+            { "value": "refresh", "label": "Returns" },
+            { "value": "shield", "label": "Shield" },
+            { "value": "sparkles", "label": "Sparkles" },
+            { "value": "heart", "label": "Heart" },
+            { "value": "check", "label": "Check" }
+          ],
+          "default": "sparkles"
+        },
+        { "type": "image_picker", "id": "image", "label": "Image", "info": "Replaces the icon" },
+        { "type": "text", "id": "title", "label": "Title", "default": "Column title" },
+        { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Describe a feature, a step or a promise.</p>" },
+        { "type": "text", "id": "link_label", "label": "Link label" },
+        { "type": "url", "id": "link", "label": "Link" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Multicolumn",
+      "blocks": [{ "type": "column" }, { "type": "column" }, { "type": "column" }]
+    }
+  ]
+}
+{% endschema %}
