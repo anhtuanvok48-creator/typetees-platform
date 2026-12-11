@@ -1,6 +1,17 @@
 # Production deployment: Railway, Railway Postgres, Cloudflare R2, Shopify custom app
 
-Status (2026-12-11): **prepared, not provisioned.** Everything below is configured in
+Status (2026-12-11): **R2 set up and verified; everything else prepared, not provisioned.**
+
+**Cloudflare R2 (step 1, approved and done 2026-12-11):** private bucket
+`typetees-production-files` and a bucket-scoped API token, created by Ryan. The
+keys are in Ryan's macOS Keychain (service `typetees-r2-production`, entered via
+`scripts/r2-keychain-setup.command`); the account id and bucket are in the
+git-ignored `apps/typetees-customizer/.env.r2`. `npm run r2:verify` passed:
+upload, download with checksum, signed app link (valid 200, tampered and expired
+403), anonymous access refused, delete confirmed. Cost so far: inside the free
+tier ($0). In Railway, these keys go in as variables when step 3 is approved.
+
+ Everything below is configured in
 the repository and tested locally. No Railway project, R2 bucket or production
 Shopify app exists yet, nothing has been deployed, and the production store
 (`5nam01-r0.myshopify.com`) has not been touched. Each step marked **[approval]**
