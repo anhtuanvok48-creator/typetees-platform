@@ -1,29 +1,23 @@
 # Production deployment: Railway, Railway Postgres, Cloudflare R2, Shopify custom app
 
-Status (2026-12-11): **R2 set up and verified; everything else prepared, not provisioned.**
+Status (2026-12-11, in progress): **deployed to Railway; production app 1.0.0
+released; not yet installed on the production store.** See the deployment log
+in section 11.
 
-**Production Shopify app (step 2, created 2026-12-11):** app id/client id
-`75351a3b009c364bead50e8379144313` in organization "My Store 6" (same as the dev
-app), no version released, no distribution selected, not installed anywhere.
-Display name was created as "Typtees Customizer" (typo); `name` in
-`shopify.app.production.toml` corrects it on the first config release.
-Production domain: `app.typetees.com`.
+| Piece | State |
+|---|---|
+| GitHub | Private repo `anhtuanvok48-creator/typetees-platform`, default branch `main` |
+| Railway | Project `typetees` (id `350058ee-4266-4912-9673-653b2acc22f6`), environment `production`: `postgres` (Postgres 18), `web`, `worker`. Defined in `.railway/railway.ts`, applied with `railway config apply` |
+| Domain | `https://app.typetees.com` → Railway (`web`). DNS at Dynadot: CNAME `app` → `5o8pn7om.up.railway.app`, TXT `_railway-verify.app`. Let's Encrypt certificate, auto-renewed by Railway |
+| Database | Railway Postgres, private network only; migrations run in `web`'s pre-deploy step |
+| Files | Cloudflare R2 bucket `typetees-production-files` (private), prefix `typetees/` |
+| Shopify | Production app `75351a3b009c364bead50e8379144313` (org "My Store 6"), version 1.0.0 released |
 
-**Cloudflare R2 (step 1, approved and done 2026-12-11):** private bucket
-`typetees-production-files` and a bucket-scoped API token, created by Ryan. The
-keys are in Ryan's macOS Keychain (service `typetees-r2-production`, entered via
-`scripts/r2-keychain-setup.command`); the account id and bucket are in the
-git-ignored `apps/typetees-customizer/.env.r2`. `npm run r2:verify` passed:
-upload, download with checksum, signed app link (valid 200, tampered and expired
-403), anonymous access refused, delete confirmed. Cost so far: inside the free
-tier ($0). In Railway, these keys go in as variables when step 3 is approved.
-
- Everything below is configured in
-the repository and tested locally. No Railway project, R2 bucket or production
-Shopify app exists yet, nothing has been deployed, and the production store
-(`5nam01-r0.myshopify.com`) has not been touched. Each step marked **[approval]**
-needs Ryan's go-ahead because it creates a paid resource, changes the production
-store, or can't be undone.
+**Cloudflare R2:** the keys live in Ryan's macOS Keychain (service
+`typetees-r2-production`) and in Railway's variables; the account id and bucket
+are in the git-ignored `apps/typetees-customizer/.env.r2`. `npm run r2:verify`
+checks the bucket from a Mac (upload, checksum, signed links, anonymous access
+refused, delete).
 
 ## 1. Architecture
 
@@ -237,3 +231,19 @@ Steps without **[approval]** are free and reversible.
 Not verified, because they need paid or production resources: R2 itself (the
 client is tested with a stub and its settings unit-tested), Railway's build and
 `railway config plan`, and the production Shopify app.
+
+## 11. Deployment log
+
+| When (UTC) | What |
+|---|---|
+| 2026-12-11 17:36 | Private GitHub repo created; `main` fast-forwarded to `feat/platform` and pushed with full history |
+| 2026-12-11 17:37 | Railway project `typetees` created (trial workspace); `railway config apply` created `postgres`, `web`, `worker` |
+| 2026-12-11 17:38 | Secrets set with `railway variable set --stdin` (never echoed): Shopify key/secret of the production app, `FILE_SIGNING_SECRET` (new random 32 bytes), R2 account and keys from the Keychain |
+| 2026-12-11 17:39 | First deploy of `web` by local upload (`railway up apps/typetees-customizer --path-as-root`); Docker build OK, baseline migration applied, `/healthz` 200. `worker` deployed the same way, `worker.started` |
+| 2026-12-11 17:40 | Custom domain `app.typetees.com` added; Ryan added the CNAME and TXT at Dynadot |
+| 2026-12-11 18:25 | Domain verified, certificate issued; `https://app.typetees.com/healthz` → `{"ok":true,"database":"ok","storage":"s3"}` |
+| 2026-12-11 18:30 | `shopify app deploy --config production` released version 1.0.0 (URLs, webhooks, app proxy, theme app extension) |
+
+Railway deploys from GitHub (`main`, root `apps/typetees-customizer`) once the
+Railway GitHub app can read the repository; until then deploy with
+`railway up apps/typetees-customizer --path-as-root --service web` (and `worker`).
