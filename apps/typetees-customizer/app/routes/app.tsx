@@ -21,6 +21,7 @@ export default function App() {
         <s-link href="/app">Home</s-link>
         <s-link href="/app/templates">Products</s-link>
         <s-link href="/app/designs">Designs</s-link>
+        <s-link href="/app/queue">Print queue</s-link>
       </s-app-nav>
       <Outlet />
     </AppProvider>

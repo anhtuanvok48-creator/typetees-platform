@@ -5,10 +5,25 @@
     "announcement": {
       "type": "announcement-bar",
       "blocks": {
-        "a1": { "type": "announcement", "settings": { "text": "Free shipping on orders over $75", "link": "" } },
-        "a2": { "type": "announcement", "settings": { "text": "Design your own tee in minutes", "link": "shopify://collections/all" } }
+        "a1": {
+          "type": "announcement",
+          "settings": {
+            "text": "Tự thiết kế áo của riêng bạn",
+            "link": "shopify://collections/all"
+          }
+        },
+        "a2": {
+          "type": "announcement",
+          "settings": {
+            "text": "Mỗi chiếc được in theo đơn",
+            "link": ""
+          }
+        }
       },
-      "block_order": ["a1", "a2"],
+      "block_order": [
+        "a1",
+        "a2"
+      ],
       "settings": {}
     },
     "header": {
@@ -17,10 +32,13 @@
         "logo_width": 140,
         "menu": "main-menu",
         "sticky": true,
-        "mega_heading": "Design your own tee",
+        "mega_heading": "Tự thiết kế áo",
         "mega_link": ""
       }
     }
   },
-  "order": ["announcement", "header"]
+  "order": [
+    "announcement",
+    "header"
+  ]
 }
