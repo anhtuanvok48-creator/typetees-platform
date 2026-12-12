@@ -95,3 +95,8 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# ---------- Unlicensed font material ----------
+# BM Daniel (Baemin Vietnam brand typeface) ships without a license; keep the
+# extracted files local only so they can never reach the theme, app or Git.
+assets/fonts/BAEMIN FONT/

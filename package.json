@@ -9,8 +9,10 @@
     "app:build": "npm --prefix apps/typetees-customizer run build",
     "app:prisma:validate": "npm --prefix apps/typetees-customizer run prisma -- validate",
     "theme:check": "shopify theme check --path themes/typetees-theme",
-    "check": "npm run app:prisma:validate && npm run app:typecheck && npm run app:lint && npm run app:test && npm run app:build && npm run theme:check && npm run extension:check",
-    "extension:check": "shopify theme check --path apps/typetees-customizer/extensions/customizer-block"
+    "check": "npm run ds:check && npm run app:prisma:validate && npm run app:typecheck && npm run app:lint && npm run app:test && npm run app:build && npm run theme:check && npm run extension:check",
+    "extension:check": "shopify theme check --path apps/typetees-customizer/extensions/customizer-block",
+    "ds:sync": "node packages/typetees-design-system/scripts/sync.mjs",
+    "ds:check": "node packages/typetees-design-system/scripts/sync.mjs --check"
   },
   "devDependencies": {
     "railway": "^3.22.0"

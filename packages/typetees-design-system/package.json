@@ -1,0 +1,12 @@
+{
+  "name": "@typetees/design-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Typetees Design System: shared typography tokens and self-hosted fonts for the theme, the Product Customizer and the admin app",
+  "type": "module",
+  "files": ["tokens", "fonts", "css", "scripts"],
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "check": "node scripts/sync.mjs --check"
+  }
+}

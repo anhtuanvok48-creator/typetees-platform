@@ -5,7 +5,7 @@
     {%- if settings.favicon -%}
       <link rel="icon" type="image/png" href="{{ settings.favicon | image_url: width: 32, height: 32 }}">
     {%- endif -%}
-    {%- unless settings.type_body_font.system? -%}
+    {%- unless settings.type_use_brand_fonts or settings.type_body_font.system? -%}
       {{ settings.type_body_font | font_url | preload_tag: as: 'font', type: 'font/woff2', crossorigin: true }}
     {%- endunless -%}
 

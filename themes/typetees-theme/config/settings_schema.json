@@ -27,6 +27,7 @@
   {
     "name": "Typography",
     "settings": [
+      { "type": "checkbox", "id": "type_use_brand_fonts", "label": "Use Typetees brand fonts", "info": "Be Vietnam Pro from the Typetees Design System, with full Vietnamese support. Turn off to use the font pickers below.", "default": true },
       { "type": "font_picker", "id": "type_heading_font", "label": "Headings", "default": "inter_n7" },
       { "type": "font_picker", "id": "type_body_font", "label": "Body", "default": "inter_n4" },
       { "type": "range", "id": "type_body_size", "label": "Body text size", "min": 14, "max": 20, "step": 1, "unit": "px", "default": 16 },

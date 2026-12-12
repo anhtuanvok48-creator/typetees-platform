@@ -1,24 +1,41 @@
 {% doc %}
   Outputs the theme's design tokens as CSS custom properties, generated from
-  the global theme settings, and loads the selected fonts.
+  the global theme settings, and loads the fonts: the Typetees Design System
+  fonts (snippet tt-typography) by default, or the font pickers when the
+  merchant turns brand fonts off.
 
   @example
   {% render 'css-variables' %}
 {% enddoc %}
 
+{%- if settings.type_use_brand_fonts -%}
+  {%- render 'tt-typography' -%}
+{%- endif -%}
+
 {% style %}
-  {{ settings.type_body_font | font_face: font_display: 'swap' }}
-  {{ settings.type_body_font | font_modify: 'weight', 'bold' | font_face: font_display: 'swap' }}
-  {{ settings.type_body_font | font_modify: 'style', 'italic' | font_face: font_display: 'swap' }}
-  {{ settings.type_heading_font | font_face: font_display: 'swap' }}
+  {%- unless settings.type_use_brand_fonts -%}
+    {{ settings.type_body_font | font_face: font_display: 'swap' }}
+    {{ settings.type_body_font | font_modify: 'weight', 'bold' | font_face: font_display: 'swap' }}
+    {{ settings.type_body_font | font_modify: 'style', 'italic' | font_face: font_display: 'swap' }}
+    {{ settings.type_heading_font | font_face: font_display: 'swap' }}
+  {%- endunless -%}
 
   :root {
+    {%- if settings.type_use_brand_fonts %}
+    --font-body-family: var(--tt-font-ui);
+    --font-body-style: normal;
+    --font-body-weight: var(--tt-font-weight-ui);
+    --font-heading-family: var(--tt-font-display);
+    --font-heading-style: normal;
+    --font-heading-weight: var(--tt-font-weight-display);
+    {%- else %}
     --font-body-family: {{ settings.type_body_font.family }}, {{ settings.type_body_font.fallback_families }};
     --font-body-style: {{ settings.type_body_font.style }};
     --font-body-weight: {{ settings.type_body_font.weight }};
     --font-heading-family: {{ settings.type_heading_font.family }}, {{ settings.type_heading_font.fallback_families }};
     --font-heading-style: {{ settings.type_heading_font.style }};
     --font-heading-weight: {{ settings.type_heading_font.weight }};
+    {%- endif %}
     --font-body-size: {{ settings.type_body_size }}px;
     --heading-transform: {% if settings.type_heading_uppercase %}uppercase{% else %}none{% endif %};
 

@@ -1,5 +1,5 @@
-.tt-host{--tt-accent:#0B7A3E;--tt-ink:#13201A;--tt-muted:#5B6B63;--tt-line:#D9E3DD;--tt-soft:#F1F7F3;--tt-danger:#C62828;--tt-radius:12px;margin:1.25rem 0;color:var(--tt-ink);font-size:15px;line-height:1.45}
-.tt-heading{font-size:1.15rem;margin:0 0 .25rem;font-weight:700}
+.tt-host{--tt-accent:#0B7A3E;--tt-ink:#13201A;--tt-muted:#5B6B63;--tt-line:#D9E3DD;--tt-soft:#F1F7F3;--tt-danger:#C62828;--tt-radius:12px;margin:1.25rem 0;color:var(--tt-ink);font-family:var(--tt-font-ui,inherit);font-weight:var(--tt-font-weight-ui,400);font-size:15px;line-height:1.45}
+.tt-heading{font-family:var(--tt-font-display,inherit);font-size:1.15rem;margin:0 0 .25rem;font-weight:var(--tt-font-weight-display,700);line-height:var(--tt-line-height-snug,1.3)}
 .tt-subheading{margin:0 0 .75rem;color:var(--tt-muted)}
 .tt-loading,.tt-editor-note{padding:1rem;border:1px dashed var(--tt-line);border-radius:var(--tt-radius);color:var(--tt-muted)}
 .tt{display:grid;gap:.75rem}
