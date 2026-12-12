@@ -3,8 +3,9 @@
 
 import sharp from "sharp";
 import db from "../db.server";
-import { readTemplateConfig, uploadIdsOf } from "../customizer/schema";
+import { uploadIdsOf } from "../customizer/schema";
 import { readDocument } from "../models/designs.server";
+import { printConfigFor } from "../models/snapshots.server";
 import { deleteFiles, readFileBytes, storeFile } from "../models/files.server";
 import { renderDesignFiles, type UploadBytes } from "./print.server";
 import { log } from "./logger.server";
@@ -57,12 +58,14 @@ export async function renderDesignJob(
   designId: string,
   deps: { fetchImpl?: typeof fetch; afterRender?: (designId: string) => Promise<void> } = {},
 ) {
-  const design = await db.design.findFirst({ where: { shop, id: designId }, include: { template: true } });
+  const design = await db.design.findFirst({ where: { shop, id: designId }, include: { template: true, templateSnapshot: true } });
   if (!design) {
     log.warn("render.design_missing", { shop, designId });
     return { files: 0 };
   }
-  const template = readTemplateConfig(design.template.config);
+  // The order's frozen snapshot when there is one, so editing a template later
+  // never changes an existing order's print files. Older designs: live template.
+  const template = printConfigFor(design);
   const document = readDocument(design);
 
   const uploadRows = await db.storedFile.findMany({ where: { shop, kind: "upload", id: { in: uploadIdsOf(document) } } });

@@ -38,50 +38,70 @@ model Session {
 // (see app/customizer/schema.ts); it is also mirrored to the product's
 // $app:customizer metafield for the storefront.
 model CustomizerTemplate {
-  id            String   @id @default(cuid())
-  shop          String
-  productId     String // Admin GraphQL GID, e.g. gid://shopify/Product/123
-  productTitle  String
-  productHandle String   @default("")
-  enabled       Boolean  @default(true)
-  config        String   @default("{}")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  designs       Design[]
+  id               String          @id @default(cuid())
+  shop             String
+  productId        String // Admin GraphQL GID, e.g. gid://shopify/Product/123
+  productTitle     String
+  productHandle    String          @default("")
+  enabled          Boolean         @default(true)
+  config           String          @default("{}")
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  designs          Design[]
+  // Typetees Studio (all nullable; manual templates leave them empty).
+  // The approved artwork version this runtime config was compiled from.
+  artworkVersionId String?
+  artworkVersion   ArtworkVersion? @relation(fields: [artworkVersionId], references: [id], onDelete: Restrict)
+  // Shopify variant GID -> ProductBaseVariant.id, for order snapshots.
+  studioVariantMap Json?
 
   @@unique([shop, productId])
+  @@index([artworkVersionId])
 }
 
 // A customer's design. `document` is a JSON DesignDocument.
 // Lifecycle: draft -> ordered (linked to an order line) -> printed / cancelled.
 model Design {
-  id          String             @id @default(cuid())
-  shop        String
-  templateId  String
-  template    CustomizerTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  productId   String
-  variantId   String?
-  document    String
-  summary     String             @default("")
+  id                 String             @id @default(cuid())
+  shop               String
+  templateId         String
+  template           CustomizerTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  productId          String
+  variantId          String?
+  document           String
+  summary            String             @default("")
   // Secret the storefront holds to reopen or edit an anonymous design.
-  accessToken String             @unique
-  customerId  String?
-  status      String             @default("draft")
-  orderId     String?
-  orderName   String?
-  lineItemId  String?
-  orderedAt   DateTime?
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
-  files       StoredFile[]
+  accessToken        String             @unique
+  customerId         String?
+  status             String             @default("draft")
+  orderId            String?
+  orderName          String?
+  lineItemId         String?
+  orderedAt          DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  files              StoredFile[]
+  // Immutable copy of the template (and Studio versions) this design was
+  // validated against. Set on every draft save, frozen once ordered. NULL for
+  // designs saved before Studio (they render from the live template).
+  templateSnapshotId String?
+  templateSnapshot   TemplateSnapshot?  @relation(fields: [templateSnapshotId], references: [id], onDelete: Restrict)
+  // Per order line: snapshot id + sha, document sha, upload checksums, variant,
+  // renderer version. Written once when the design is linked to an order.
+  orderManifest      Json?
+  frozenAt           DateTime?
 
   @@index([shop, status])
   @@index([shop, customerId])
   @@index([shop, orderId])
   @@index([templateId])
+  @@index([templateSnapshotId])
 }
 
-// Any file the app stores: customer uploads, previews, print files.
+// Any file the app stores: customer uploads, previews, print files, and Studio
+// assets (studio_artwork, studio_mockup_asset, studio_mockup_render,
+// studio_production_template). Production artifacts (print_png/print_pdf) hang
+// off Design; mockup renders hang off GeneratedMockup; the two never share rows.
 // Bytes live in the storage backend under `storageKey`; never served publicly
 // without a signature or an authenticated admin session.
 model StoredFile {
@@ -99,8 +119,16 @@ model StoredFile {
   design     Design?  @relation(fields: [designId], references: [id], onDelete: Cascade)
   createdAt  DateTime @default(now())
 
+  // Studio references (relation fields only, no columns).
+  productionTemplates ProductionTemplate[]
+  mockupViewAssets    MockupViewAsset[]
+  artworkLayers       ArtworkLayer[]
+  generatedMockups    GeneratedMockup[]
+
   @@index([shop, kind])
   @@index([designId])
+  // Content lookup: Studio assets are stored once per shop and checksum.
+  @@index([shop, sha256])
 }
 
 // Durable background work (print file generation, cleanups). Processed by the
@@ -121,4 +149,313 @@ model Job {
   updatedAt   DateTime  @updatedAt
 
   @@index([status, runAt])
+}
+
+// ---------------------------------------------------------------------------
+// Typetees Studio (Milestone 2). See docs/typetees-studio/DATABASE_SCHEMA_REPORT.md.
+//
+// Versioning: ProductBase, MockupTemplate, ArtworkVersion and
+// CustomizationProfile are immutable version rows. Setting `lockedAt` (on
+// activate/approve) freezes the row and its children at the database level
+// (triggers in the migration): only `status` may still change, and a locked
+// row cannot be deleted. A change after that is a new version row.
+// ---------------------------------------------------------------------------
+
+// A supplier blank at one version, e.g. "PrintDoors 11 oz ceramic mug" v2.
+model ProductBase {
+  id                String    @id @default(cuid())
+  shop              String
+  key               String // stable slug shared by all versions, e.g. "mug-11oz-pd"
+  version           Int
+  status            String    @default("draft") // draft | active | retired
+  lockedAt          DateTime?
+  category          String // sticker | hawaiian_shirt | mug | tumbler | phone_case | airpods_case
+  name              String
+  supplier          String // "PrintDoors"
+  supplierProductId String
+  supplierCode      String?
+  // Category-specific specs, each { value, status: VERIFIED|UNVERIFIED, source }.
+  specs             Json      @default("{}")
+  optionNames       Json      @default("[]") // Shopify option names, e.g. ["Color"]
+  notes             String    @default("")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  variants            ProductBaseVariant[]
+  productionTemplates ProductionTemplate[]
+  mockupTemplates     MockupTemplate[]
+  artworkVersions     ArtworkVersion[]
+
+  @@unique([shop, key, version])
+  @@index([shop, category, status])
+}
+
+model ProductBaseVariant {
+  id                  String      @id @default(cuid())
+  productBaseId       String
+  productBase         ProductBase @relation(fields: [productBaseId], references: [id], onDelete: Cascade)
+  key                 String // stable within the base, e.g. "black-two-tone"
+  optionValues        Json        @default("[]") // ["Black"]
+  supplierVariantCode String
+  // Colours the mockup engine fills for this variant, e.g. { handle, inside }.
+  mockupColours       Json        @default("{}")
+  cost                Decimal?    @db.Decimal(10, 2)
+  costCurrency        String      @default("USD")
+  weightG             Int?
+  verification        Json        @default("{}")
+  sortOrder           Int         @default(0)
+  enabled             Boolean     @default(true)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  generatedMockups GeneratedMockup[]
+
+  @@unique([productBaseId, key])
+  @@unique([productBaseId, supplierVariantCode])
+}
+
+// Production template: the verified print spec of one printable area of a
+// base version. Print files are built from this; mockups never feed into it.
+model ProductionTemplate {
+  id             String      @id @default(cuid())
+  productBaseId  String
+  productBase    ProductBase @relation(fields: [productBaseId], references: [id], onDelete: Cascade)
+  areaKey        String // "front", "wrap", "sleeve-left"
+  label          String
+  widthMm        Decimal     @db.Decimal(8, 2)
+  heightMm       Decimal     @db.Decimal(8, 2)
+  dpi            Int
+  bleedMm        Decimal?    @db.Decimal(6, 2)
+  safeInsetMm    Decimal?    @db.Decimal(6, 2)
+  wraps          Boolean     @default(false) // wraps around the product (mug, tumbler)
+  supplierViewId String?
+  // Optional supplier template (cut lines, seams), kind studio_production_template.
+  templateFileId String?
+  templateFile   StoredFile? @relation(fields: [templateFileId], references: [id], onDelete: Restrict)
+  constraints    Json        @default("{}")
+  verification   Json        @default("{}")
+  sortOrder      Int         @default(0)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([productBaseId, areaKey])
+  @@index([templateFileId])
+}
+
+// A mockup pack for one base version (presentation only, never print input).
+model MockupTemplate {
+  id            String      @id @default(cuid())
+  shop          String
+  productBaseId String
+  productBase   ProductBase @relation(fields: [productBaseId], references: [id], onDelete: Restrict)
+  key           String
+  version       Int
+  name          String
+  status        String      @default("draft") // draft | active | retired
+  lockedAt      DateTime?
+  // Source and licence of the photos (e.g. Mockups Design MD1231).
+  license       Json        @default("{}")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  views MockupTemplateView[]
+
+  @@unique([shop, key, version])
+  @@index([productBaseId])
+}
+
+model MockupTemplateView {
+  id               String         @id @default(cuid())
+  mockupTemplateId String
+  mockupTemplate   MockupTemplate @relation(fields: [mockupTemplateId], references: [id], onDelete: Cascade)
+  key              String // "mug-view-1"
+  label            String
+  kind             String // flat_lay | front | back | angled | model | detail
+  sortOrder        Int            @default(0)
+  // MockupViewConfig as app/studio/mockup/view.ts parses it.
+  config           Json
+  configSha256     String
+  usedForGallery   Boolean        @default(true)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  assets           MockupViewAsset[]
+  generatedMockups GeneratedMockup[]
+
+  @@unique([mockupTemplateId, key])
+}
+
+// Maps an asset key in a view config ("uv.bin", "shading.png") to the stored
+// file. Identical files are shared across views and versions (same StoredFile).
+model MockupViewAsset {
+  id       String             @id @default(cuid())
+  viewId   String
+  view     MockupTemplateView @relation(fields: [viewId], references: [id], onDelete: Cascade)
+  assetKey String
+  role     String // background | highlights | shading | mask | fill | uv
+  fileId   String
+  file     StoredFile         @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@unique([viewId, assetKey])
+  @@index([fileId])
+}
+
+// A design line (e.g. "Daily Mood Club"); content lives in versions.
+model Artwork {
+  id        String   @id @default(cuid())
+  shop      String
+  key       String
+  title     String
+  status    String   @default("active") // active | archived
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  versions ArtworkVersion[]
+
+  @@unique([shop, key])
+}
+
+model ArtworkVersion {
+  id                     String                @id @default(cuid())
+  artworkId              String
+  artwork                Artwork               @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  version                Int
+  status                 String                @default("draft") // draft | approved | retired
+  lockedAt               DateTime?
+  // Pins one base version (and so its production templates).
+  productBaseId          String
+  productBase            ProductBase           @relation(fields: [productBaseId], references: [id], onDelete: Restrict)
+  customizationProfileId String?
+  customizationProfile   CustomizationProfile? @relation(fields: [customizationProfileId], references: [id], onDelete: Restrict)
+  artworkType            String // panel_set | placed_graphic | pattern_tile
+  printProfile           Json                  @default("{}")
+  validation             Json                  @default("{}")
+  notes                  String                @default("")
+  createdBy              String?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+
+  layers              ArtworkLayer[]
+  generatedMockups    GeneratedMockup[]
+  customizerTemplates CustomizerTemplate[]
+
+  @@unique([artworkId, version])
+  @@index([productBaseId])
+  @@index([customizationProfileId])
+}
+
+// One image of an artwork version on one production area, with its transform
+// (same convention as design layers: centre x/y in fractions of the area).
+model ArtworkLayer {
+  id               String         @id @default(cuid())
+  artworkVersionId String
+  artworkVersion   ArtworkVersion @relation(fields: [artworkVersionId], references: [id], onDelete: Cascade)
+  areaKey          String // ProductionTemplate.areaKey
+  key              String // "master", "badge"
+  role             String // original | master | placed | pattern | preview
+  zIndex           Int            @default(0)
+  fileId           String
+  file             StoredFile     @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  x                Float          @default(0.5)
+  y                Float          @default(0.5)
+  scale            Float          @default(1)
+  rotation         Float          @default(0)
+  opacity          Float          @default(1)
+  blendMode        String         @default("normal")
+  dpi              Int?
+  colorSpace       String?
+  validation       Json           @default("{}")
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([artworkVersionId, areaKey, key])
+  @@index([fileId])
+}
+
+// What a customer may personalize, at one version. Reusable across artworks.
+model CustomizationProfile {
+  id            String    @id @default(cuid())
+  shop          String
+  key           String
+  version       Int
+  name          String
+  status        String    @default("draft") // draft | active | retired
+  lockedAt      DateTime?
+  requireDesign Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  zones           CustomizationZone[]
+  artworkVersions ArtworkVersion[]
+
+  @@unique([shop, key, version])
+}
+
+// One zone; `definition` is a PersonalizationZone (app/customizer/zones.ts),
+// validated by parseZones, so there is one zone schema in the codebase.
+model CustomizationZone {
+  id         String               @id @default(cuid())
+  profileId  String
+  profile    CustomizationProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  key        String // PersonalizationZone.id
+  areaKey    String
+  kind       String // text | choice
+  sortOrder  Int                  @default(0)
+  definition Json
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+
+  @@unique([profileId, key])
+}
+
+// A rendered mockup for artwork version x view x variant (x side, x sample
+// inputs). inputHash covers every input, so identical renders are stored once.
+model GeneratedMockup {
+  id                   String              @id @default(cuid())
+  shop                 String
+  artworkVersionId     String
+  artworkVersion       ArtworkVersion      @relation(fields: [artworkVersionId], references: [id], onDelete: Cascade)
+  viewId               String
+  view                 MockupTemplateView  @relation(fields: [viewId], references: [id], onDelete: Cascade)
+  productBaseVariantId String?
+  productBaseVariant   ProductBaseVariant? @relation(fields: [productBaseVariantId], references: [id], onDelete: Cascade)
+  sideKey              String              @default("default")
+  colours              Json                @default("{}")
+  sampleInputs         Json?
+  inputHash            String
+  engineVersion        String
+  status               String              @default("queued") // queued | rendering | done | failed
+  fileId               String? // kind studio_mockup_render
+  file                 StoredFile?         @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  width                Int                 @default(0)
+  height               Int                 @default(0)
+  error                String?
+  renderedAt           DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@unique([shop, inputHash])
+  @@index([artworkVersionId])
+  @@index([viewId])
+  @@index([productBaseVariantId])
+  @@index([fileId])
+  @@index([shop, status])
+}
+
+// Immutable, content-addressed copy of everything a design needs from the
+// template side to rebuild its print files: compiled TemplateConfig, Studio
+// versions (base, variants, production templates, artwork layers with file
+// checksums, profile zones) and the print renderer version. Shared by every
+// design saved against the same content. UPDATE is rejected by a trigger.
+model TemplateSnapshot {
+  id            String   @id @default(cuid())
+  shop          String
+  sha256        String
+  schemaVersion Int
+  payload       Json
+  createdAt     DateTime @default(now())
+
+  designs Design[]
+
+  @@unique([shop, sha256])
 }

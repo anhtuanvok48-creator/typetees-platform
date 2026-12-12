@@ -4,6 +4,7 @@ import db from "../db.server";
 import { anonymizeCustomer, designsForCustomer } from "../models/designs.server";
 import { deleteAllShopFiles } from "../models/files.server";
 import { deleteJobsForShop } from "../models/jobs.server";
+import { deleteStudioDataForShop, deleteUnusedTemplateSnapshots } from "../models/studio.server";
 import { log } from "../services/logger.server";
 
 // Mandatory privacy webhooks.
@@ -32,9 +33,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       break;
     }
     case "SHOP_REDACT": {
+      // Studio rows reference stored files (RESTRICT), so they go first.
+      await deleteStudioDataForShop(shop);
       await deleteAllShopFiles(shop);
       await db.design.deleteMany({ where: { shop } });
       await db.customizerTemplate.deleteMany({ where: { shop } });
+      await deleteUnusedTemplateSnapshots(shop);
       await deleteJobsForShop(shop);
       await db.session.deleteMany({ where: { shop } });
       log.info("privacy.shop_redacted", { shop });

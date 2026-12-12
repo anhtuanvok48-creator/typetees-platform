@@ -1,4 +1,4 @@
-// Shared integration-test harness: throwaway SQLite + local storage in a temp
+// Shared integration-test harness: throwaway PostgreSQL (PGlite) + local storage in a temp
 // dir, and mocked Shopify auth. Call setupHarness() at the top of a test file
 // after the vi.mock() calls below are hoisted by importing this module first.
 import { mkdtempSync, rmSync } from "node:fs";
@@ -59,7 +59,18 @@ export function setupHarness() {
     h.proxy.shop = SHOP;
     h.graphql = vi.fn(async () => new Response(JSON.stringify({ data: { metafieldsSet: { userErrors: [] }, metafieldsDelete: { userErrors: [] }, tagsAdd: { userErrors: [] }, tagsRemove: { userErrors: [] } } })));
     h.webhook = vi.fn();
-    for (const t of ["job", "storedFile", "design", "customizerTemplate"] as const) {
+    // Studio rows reference stored files (RESTRICT) and may be locked, so they
+    // are purged first, the way shop/redact does it.
+    await h.client.$transaction([
+      h.client.$executeRaw`SELECT set_config('typetees.studio_purge', 'on', true)`,
+      h.client.generatedMockup.deleteMany(),
+      h.client.customizerTemplate.updateMany({ data: { artworkVersionId: null } }),
+      h.client.artwork.deleteMany(),
+      h.client.mockupTemplate.deleteMany(),
+      h.client.customizationProfile.deleteMany(),
+      h.client.productBase.deleteMany(),
+    ]);
+    for (const t of ["job", "storedFile", "design", "customizerTemplate", "templateSnapshot"] as const) {
       await (h.client[t] as unknown as { deleteMany: () => Promise<unknown> }).deleteMany();
     }
   });

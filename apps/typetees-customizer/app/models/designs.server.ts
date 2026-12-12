@@ -1,11 +1,12 @@
-import type { Design } from "@prisma/client";
+import type { Design, Prisma } from "@prisma/client";
 import { timingSafeEqual } from "node:crypto";
 import db from "../db.server";
 import type { DesignDocument, TemplateConfig } from "../customizer/schema";
-import { summarizeDesign, uploadIdsOf } from "../customizer/schema";
+import { readTemplateConfig, summarizeDesign, uploadIdsOf } from "../customizer/schema";
 import { newAccessToken } from "../services/signing.server";
 import { attachUploads } from "./files.server";
 import { enqueue } from "./jobs.server";
+import { buildOrderManifest, snapshotTemplate } from "./snapshots.server";
 
 export type DesignStatus = "draft" | "ordered" | "printed" | "cancelled";
 
@@ -55,12 +56,16 @@ export async function saveDesign(input: {
   existing?: { id: string; token: string | null } | null;
 }) {
   const summary = summarizeDesign(input.template, input.document);
+  // Snapshot of the exact config this design was validated against.
+  const templateRow = await db.customizerTemplate.findFirst({ where: { shop: input.shop, id: input.templateId } });
+  const snapshot = templateRow ? await snapshotTemplate(input.shop, templateRow, input.template) : null;
   const data = {
     templateId: input.templateId,
     productId: input.productId,
     variantId: input.variantId,
     document: JSON.stringify(input.document),
     summary,
+    templateSnapshotId: snapshot?.id ?? null,
   };
 
   if (input.existing) {
@@ -144,6 +149,7 @@ export async function linkDesignToOrder(input: {
       where: { shop: input.shop, orderId: input.orderId, lineItemId: input.lineItemId },
     });
     if (existingCopy) return { linked: true as const, design: existingCopy, copied: true };
+    const snapshot = await snapshotFor(design);
     const copy = await db.design.create({
       data: {
         shop: input.shop,
@@ -159,10 +165,12 @@ export async function linkDesignToOrder(input: {
         orderName: input.orderName,
         lineItemId: input.lineItemId,
         orderedAt: input.orderedAt,
+        ...(await freezeFields(design, snapshot)),
       },
     });
     return { linked: true as const, design: copy, copied: true };
   }
+  const snapshot = await snapshotFor(design);
   const updated = await db.design.update({
     where: { id: design.id },
     data: {
@@ -171,9 +179,31 @@ export async function linkDesignToOrder(input: {
       orderName: input.orderName,
       lineItemId: input.lineItemId,
       orderedAt: design.orderedAt ?? input.orderedAt,
+      ...(await freezeFields(design, snapshot)),
     },
   });
   return { linked: true as const, design: updated, copied: false };
+}
+
+/**
+ * The snapshot an order line freezes: the one the design was saved against,
+ * or (designs saved before snapshots existed) the template as it is now.
+ */
+async function snapshotFor(design: Pick<Design, "shop" | "templateId" | "templateSnapshotId">) {
+  if (design.templateSnapshotId) {
+    const s = await db.templateSnapshot.findUnique({ where: { id: design.templateSnapshotId } });
+    if (s) return s;
+  }
+  const template = await db.customizerTemplate.findFirst({ where: { shop: design.shop, id: design.templateId } });
+  if (!template) return null;
+  return snapshotTemplate(design.shop, template, readTemplateConfig(template.config));
+}
+
+async function freezeFields(design: Pick<Design, "shop" | "document" | "variantId">, snapshot: Awaited<ReturnType<typeof snapshotFor>>) {
+  if (!snapshot) return {};
+  const frozenAt = new Date();
+  const manifest = await buildOrderManifest(design, snapshot, frozenAt);
+  return { templateSnapshotId: snapshot.id, orderManifest: manifest as unknown as Prisma.InputJsonValue, frozenAt };
 }
 
 export async function setDesignStatus(shop: string, id: string, status: DesignStatus) {
@@ -202,6 +232,8 @@ export async function duplicateDesign(shop: string, id: string, customerId: stri
       summary: source.summary,
       customerId: customerId ?? source.customerId,
       accessToken: newAccessToken(),
+      // Same validated content; the next save takes a fresh snapshot.
+      templateSnapshotId: source.templateSnapshotId,
     },
   });
   // Uploads stay attached to the original; the copy references them by id.

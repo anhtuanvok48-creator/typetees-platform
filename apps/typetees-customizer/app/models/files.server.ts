@@ -4,12 +4,28 @@ import db from "../db.server";
 import { storage } from "../services/storage.server";
 import type { UploadInfo } from "../customizer/schema";
 
-export type FileKind = "upload" | "preview" | "print_png" | "print_pdf" | "mockup";
+export type FileKind =
+  | "upload"
+  | "preview"
+  | "print_png"
+  | "print_pdf"
+  | "mockup"
+  // Typetees Studio. Never attached to a design and never touched by the
+  // upload/draft cleanups (those only select kind "upload" or a designId).
+  | "studio_artwork"
+  | "studio_mockup_asset"
+  | "studio_mockup_render"
+  | "studio_production_template";
+
+export const STUDIO_FILE_KINDS = ["studio_artwork", "studio_mockup_asset", "studio_mockup_render", "studio_production_template"] as const;
+export type StudioFileKind = (typeof STUDIO_FILE_KINDS)[number];
 
 const EXT: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "application/pdf": "pdf",
+  "image/webp": "webp",
+  "application/octet-stream": "bin",
 };
 
 /** Storage path: {shop}/{kind}/{yyyy-mm}/{random}.{ext}. Not derived from user input. */
@@ -51,6 +67,28 @@ export async function storeFile(input: {
     await storage().delete(key).catch(() => {});
     throw err;
   }
+}
+
+/**
+ * Stores a Studio asset once per shop, kind and checksum: the same bytes
+ * (a mask shared by two template versions, a re-rendered identical mockup)
+ * reuse the existing row and R2 object.
+ */
+export async function storeStudioFile(input: {
+  shop: string;
+  kind: StudioFileKind;
+  bytes: Buffer;
+  mimeType: string;
+  sha256: string;
+  width?: number;
+  height?: number;
+}) {
+  const existing = await db.storedFile.findFirst({
+    where: { shop: input.shop, kind: input.kind, sha256: input.sha256, bytes: input.bytes.length, designId: null },
+    orderBy: { createdAt: "asc" },
+  });
+  if (existing) return { file: existing, reused: true };
+  return { file: await storeFile({ ...input, designId: null }), reused: false };
 }
 
 export async function getFile(shop: string, id: string) {

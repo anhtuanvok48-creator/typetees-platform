@@ -13,6 +13,12 @@ import { printPixels } from "../customizer/schema";
 import { renderMockupSvg, renderPrintSvg, type ResolvedImage } from "../customizer/render";
 import { allFontFiles } from "./fonts.server";
 
+/**
+ * Version of the print renderer (SVG builder + resvg + PDF). Recorded in
+ * template snapshots and order manifests; bump it when print output changes.
+ */
+export const PRINT_RENDERER_VERSION = "print-renderer/1";
+
 export interface UploadBytes {
   bytes: Buffer;
   mimeType: string;
