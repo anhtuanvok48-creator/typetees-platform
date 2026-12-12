@@ -15,7 +15,26 @@ documented. We fit a cylinder model to it: the default artwork inside the
 smart object is warped by our model and compared with the pixels Photoshop
 rendered for that layer. The fit residual is reported in template.json.
 
-Usage: python -I extract_mug_template.py <psd> <out_dir>
+Template fixes (Milestone 1.2, see docs/typetees-studio/MOCKUP_TEMPLATE_FIX_REPORT.md):
+
+  * Limb fade. Near the left and right silhouette of the cylinder the surface
+    turns away from the camera, and one canvas pixel covers 4-5x more artwork
+    than at the centre (measured from the UV map: the u bands below/above
+    LIMB_FADE). Artwork there is point-sampled into slivers and, at the very
+    edge, single cells that collapse a whole u range. The design mask fades the
+    artwork out across that band, so a neighbouring panel cannot show up as a
+    thin line along the edge. Scale and position of the artwork are unchanged.
+  * Handle mask. The handle is the Mug fill mask minus the UV-mapped body, but
+    the body's edge is jagged row to row (up to ~16 px), so strips of the body
+    silhouette were left in the handle mask and tinted by the handle colour.
+    The mask is now opened (thin strips removed) and only the handle component
+    is kept.
+
+Usage:
+  python -I extract_mug_template.py <psd> <out_dir>            full extraction
+  python -I extract_mug_template.py --repair <psd> <out_dir>   rewrite only the
+      design mask and the colour fill masks of an existing package (keeps its
+      uv.bin, so the warp fit is untouched)
 """
 import io
 import json
@@ -232,6 +251,114 @@ def invert_map(model, box):
     return u, v, ok
 
 
+# ---------------------------------------------------------------- template fixes
+
+# u bands (fraction of the artboard width) where the artwork fades out at the
+# cylinder limbs: fully visible between 0.095 and 0.905, hidden below 0.065 and
+# above 0.935. On all four MD1231 views the foreshortening reaches 1/4 of the
+# centre value at u ~0.09 / ~0.91 (see the fix report).
+LIMB_FADE = (0.065, 0.095, 0.905, 0.935)
+
+HANDLE_OPEN_RADIUS = 8      # px: strips narrower than ~17 px are not handle
+HANDLE_MIN_SHARE = 0.25     # keep components at least this share of the largest
+
+
+def smoothstep(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def limb_fade(u, ok):
+    """Artwork opacity per UV cell: 1 on the face of the cylinder, 0 at the limbs."""
+    a0, a1, b1, b0 = LIMB_FADE
+    fade = smoothstep(a0, a1, u) * (1.0 - smoothstep(b1, b0, u))
+    return np.where(ok, fade, 0.0)
+
+
+def apply_limb_fade(mask, u, ok, box):
+    """mask: float32 [0, 1], full canvas. Returns a copy faded inside the UV box."""
+    out = mask.copy()
+    x0, y0, x1, y1 = box
+    region = out[y0:y1, x0:x1]
+    out[y0:y1, x0:x1] = np.where(ok, region * limb_fade(u, ok), region)
+    return out
+
+
+def disk(r):
+    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+    return xx * xx + yy * yy <= r * r
+
+
+def handle_mask(mug_m, inside_m, body_ok, box, size):
+    """Mug silhouette minus the printable body and the inside, without body-edge strips."""
+    from scipy.ndimage import binary_dilation, binary_opening, gaussian_filter, label
+
+    body = np.zeros((size[1], size[0]), bool)
+    x0, y0, x1, y1 = box
+    body[y0:y1, x0:x1] = body_ok
+    body = binary_dilation(body, iterations=6)
+    handle = mug_m * (1 - gaussian_filter(body.astype(np.float32), 1.5))
+    if inside_m is not None:
+        handle *= 1 - inside_m
+    handle = np.where(handle > 0.02, handle, 0)
+
+    # Remove strips along the body silhouette: open, keep the big component(s),
+    # then grow back so the handle keeps its own soft edge.
+    se = disk(HANDLE_OPEN_RADIUS)
+    opened = binary_opening(handle > 0.02, structure=se)
+    lab, n = label(opened)
+    if n == 0:
+        return handle * 0
+    sizes = np.bincount(lab.ravel())[1:]
+    keep = np.isin(lab, np.nonzero(sizes >= HANDLE_MIN_SHARE * sizes.max())[0] + 1)
+    keep = binary_dilation(binary_dilation(keep, structure=se), iterations=2)
+    return handle * keep
+
+
+def read_fill_mask(layers, size, name):
+    l = next((x for x in layers if x.kind == "solidcolorfill" and x.name == name), None)
+    if l is None or not l.mask:
+        return None
+    m = Image.new("L", size, l.mask.background_color)
+    m.paste(l.mask.topil(), (l.mask.left, l.mask.top))
+    return np.array(m).astype(np.float32) / 255
+
+
+def read_design_mask(design_group, size):
+    mask = Image.new("L", size, design_group.mask.background_color if design_group.mask else 255)
+    if design_group.mask:
+        mask.paste(design_group.mask.topil(), (design_group.mask.left, design_group.mask.top))
+    return np.array(mask).astype(np.float32) / 255
+
+
+def write_masks(layers, design_group, size, u, ok, box, out_dir):
+    """design-mask.png (with limb fade), fill-inside.png and fill-handle.png."""
+    to_png = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255).round().astype(np.uint8))
+    to_png(apply_limb_fade(read_design_mask(design_group, size), u, ok, box)).save(os.path.join(out_dir, "design-mask.png"))
+    mug_m = read_fill_mask(layers, size, "Mug")
+    inside_m = read_fill_mask(layers, size, "Inside")
+    if inside_m is not None:
+        to_png(inside_m).save(os.path.join(out_dir, "fill-inside.png"))
+    if mug_m is not None:
+        to_png(handle_mask(mug_m, inside_m, ok, box, size)).save(os.path.join(out_dir, "fill-handle.png"))
+
+
+def repair(psd_path, out_dir):
+    """Rewrites only the masks of an existing package, from the PSD and its uv.bin."""
+    psd = PSDImage.open(psd_path)
+    size = (psd.width, psd.height)
+    layers = list(psd.descendants())
+    so_layer = next(l for l in layers if l.name == "Design" and l.kind == "smartobject" and l.is_visible())
+    with open(os.path.join(out_dir, "view.json")) as f:
+        b = json.load(f)["surfaces"][0]["uv"]["box"]
+    box = (b["x"], b["y"], b["x"] + b["width"], b["y"] + b["height"])
+    raw = np.fromfile(os.path.join(out_dir, "uv.bin"), "<u2").reshape(b["height"], b["width"], 2)
+    ok = raw[..., 0] != 65535
+    u = np.where(ok, raw[..., 0] / 65534.0, 0.0)
+    write_masks(layers, so_layer.parent, size, u, ok, box, out_dir)
+    print(json.dumps({"repaired": out_dir, "limbFade": LIMB_FADE}))
+
+
 # ---------------------------------------------------------------- curves
 def curves_lut(points_out_in):
     """Photoshop stores curve points as (output, input). Monotone cubic LUT."""
@@ -310,10 +437,6 @@ def main(psd_path, out_dir):
     full_canvas(highlights.topil().convert("RGBA"), (highlights.bbox[0], highlights.bbox[1]), size).save(
         os.path.join(out_dir, "highlights.png"))
 
-    mask = Image.new("L", size, design_group.mask.background_color if design_group.mask else 255)
-    if design_group.mask:
-        mask.paste(design_group.mask.topil(), (design_group.mask.left, design_group.mask.top))
-    mask.save(os.path.join(out_dir, "design-mask.png"))
 
     # The pack's own placeholder artwork, kept only to check the renderer
     # against the creator's preview JPG.
@@ -321,32 +444,9 @@ def main(psd_path, out_dir):
     mug_fill = next((l for l in layers if l.kind == "solidcolorfill" and l.name == "Mug"), None)
     subject = list(mug_fill.mask.bbox) if mug_fill is not None and mug_fill.mask else list(box)
 
-    # Two-tone colour masks: the pack masks the inside, but not the handle.
-    # Handle = mug silhouette minus the printable body (UV-mapped area, grown
-    # a little to cover the cylinder edge) minus the inside.
-    from scipy.ndimage import binary_dilation, gaussian_filter
-
-    def fill_mask(name):
-        l = next((x for x in layers if x.kind == "solidcolorfill" and x.name == name), None)
-        if l is None or not l.mask:
-            return None
-        m = Image.new("L", size, l.mask.background_color)
-        m.paste(l.mask.topil(), (l.mask.left, l.mask.top))
-        return np.array(m).astype(np.float32) / 255
-
-    mug_m = fill_mask("Mug")
-    inside_m = fill_mask("Inside")
-    if inside_m is not None:
-        Image.fromarray((inside_m * 255).round().astype(np.uint8)).save(os.path.join(out_dir, "fill-inside.png"))
-    if mug_m is not None:
-        body = np.zeros((size[1], size[0]), bool)
-        body[box[1]:box[3], box[0]:box[2]] = ok
-        body = binary_dilation(body, iterations=6)
-        handle = mug_m * (1 - gaussian_filter(body.astype(np.float32), 1.5))
-        if inside_m is not None:
-            handle *= 1 - inside_m
-        handle = np.where(handle > 0.02, handle, 0)
-        Image.fromarray((handle * 255).round().astype(np.uint8)).save(os.path.join(out_dir, "fill-handle.png"))
+    # Design mask (with limb fade) and two-tone colour masks: the pack masks
+    # the inside, but not the handle, which is derived (see handle_mask).
+    write_masks(layers, design_group, size, np.where(ok, u, 0.0), ok, box, out_dir)
 
     lut = None
     if curves is not None:
@@ -434,4 +534,7 @@ def main(psd_path, out_dir):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    if sys.argv[1] == "--repair":
+        repair(sys.argv[2], sys.argv[3])
+    else:
+        main(sys.argv[1], sys.argv[2])
