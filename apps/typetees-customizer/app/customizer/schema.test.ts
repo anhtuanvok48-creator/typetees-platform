@@ -97,6 +97,18 @@ describe("parseTemplateConfig", () => {
   it("toStorefrontConfig exposes accepted upload types", () => {
     expect(toStorefrontConfig(tpl()).images.accept).toContain("image/png");
   });
+
+  it("accepts a Studio artwork file reference only as an id plus sha256, and keeps it off the storefront", () => {
+    const c = defaultTemplateConfig();
+    c.areas[0] = { ...c.areas[0], artworkFileId: "cabcdefghij0123456789xyz", artworkSha256: "F".repeat(64) };
+    const ok = parseTemplateConfig(c);
+    expect(ok.ok && ok.value.areas[0].artworkSha256).toBe("f".repeat(64));
+    expect(JSON.stringify(toStorefrontConfig(ok.ok ? ok.value : c))).not.toContain("cabcdefghij0123456789xyz");
+    const bad = parseTemplateConfig({ ...c, areas: [{ ...c.areas[0], artworkSha256: "nope" }] });
+    expect(bad.ok ? null : bad.errors["areas.0.artworkFile"]).toMatch(/Studio artwork/);
+    const missing = parseTemplateConfig({ ...c, areas: [{ ...c.areas[0], artworkSha256: undefined }] });
+    expect(missing.ok).toBe(false);
+  });
 });
 
 describe("parseDesign", () => {

@@ -1,6 +1,7 @@
 // Background job: render print files for a design, store them, and record
 // them on the Shopify order.
 
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 import db from "../db.server";
 import { uploadIdsOf } from "../customizer/schema";
@@ -49,8 +50,28 @@ export async function fetchArtwork(url: string, fetchImpl: typeof fetch = fetch)
   if (!res.ok) throw new Error(`Artwork download failed: ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length > MAX_ARTWORK_BYTES) throw new Error("Artwork image is too large");
+  return normalizeArtwork(buf);
+}
+
+/** Decodes and re-encodes as PNG, so only real images within the size limit pass. */
+async function normalizeArtwork(buf: Buffer): Promise<UploadBytes> {
   const { data, info } = await sharp(buf, { limitInputPixels: MAX_ARTWORK_PIXELS }).png().toBuffer({ resolveWithObject: true });
   return { bytes: data, mimeType: "image/png", width: info.width, height: info.height };
+}
+
+/**
+ * Reads a Typetees Studio artwork file from private storage and checks its
+ * bytes against the checksum frozen in the template, so an order can only
+ * ever print the exact artwork that was approved.
+ */
+export async function loadStudioArtwork(shop: string, fileId: string, sha256: string): Promise<UploadBytes> {
+  const row = await db.storedFile.findFirst({ where: { shop, id: fileId, kind: "studio_artwork" } });
+  if (!row) throw new Error(`Studio artwork ${fileId} not found`);
+  const bytes = await readFileBytes(row);
+  if (!bytes) throw new Error(`Studio artwork ${fileId} is missing from storage`);
+  const actual = createHash("sha256").update(bytes).digest("hex");
+  if (actual !== sha256) throw new Error(`Studio artwork ${fileId} checksum mismatch`);
+  return normalizeArtwork(bytes);
 }
 
 export async function renderDesignJob(
@@ -92,7 +113,13 @@ export async function renderDesignJob(
   // job (it retries) instead of producing a print file without the artwork.
   const artworks = new Map<string, UploadBytes>();
   for (const area of template.areas) {
-    if (!document.areas[area.id]?.length || !area.artworkUrl) continue;
+    if (!document.areas[area.id]?.length) continue;
+    if (area.artworkFileId && area.artworkSha256) {
+      // Studio templates print the approved file from storage, not the preview URL.
+      artworks.set(area.id, await loadStudioArtwork(shop, area.artworkFileId, area.artworkSha256));
+      continue;
+    }
+    if (!area.artworkUrl) continue;
     const art = await fetchArtwork(area.artworkUrl, deps.fetchImpl);
     if (!art) throw new Error(`Artwork URL for ${area.id} is not on the Shopify CDN`);
     artworks.set(area.id, art);

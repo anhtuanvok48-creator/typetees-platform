@@ -34,6 +34,13 @@ export interface PrintArea {
    * Shopify CDN at print resolution. Empty for blank products.
    */
   artworkUrl?: string;
+  /**
+   * Typetees Studio: the approved artwork file (StoredFile id, kind
+   * studio_artwork) printed instead of artworkUrl, and its sha256. Server-only:
+   * never sent to the storefront. artworkUrl stays as the storefront preview.
+   */
+  artworkFileId?: string;
+  artworkSha256?: string;
 }
 
 export type Align = "left" | "center" | "right";
@@ -226,6 +233,9 @@ export function slugifyAreaId(label: string): string {
 }
 
 /** Allows only https (or protocol-relative Shopify CDN) image URLs for mockups. */
+const FILE_ID = /^[a-z0-9]{20,40}$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+
 export function isSafeImageUrl(v: unknown): boolean {
   if (typeof v !== "string" || v === "") return v === "";
   try {
@@ -291,7 +301,16 @@ export function parseTemplateConfig(input: unknown): Result<TemplateConfig> {
     }
     const artworkUrl = typeof a.artworkUrl === "string" ? a.artworkUrl.trim() : "";
     if (!isSafeImageUrl(artworkUrl)) errors[`${p}.artworkUrl`] = "Use an https image URL.";
-    areas.push({ id, label, mockupUrl, box, widthIn, heightIn, ...(artworkUrl ? { artworkUrl } : {}) });
+    const artworkFileId = typeof a.artworkFileId === "string" ? a.artworkFileId : "";
+    const artworkSha256 = typeof a.artworkSha256 === "string" ? a.artworkSha256.toLowerCase() : "";
+    if (artworkFileId || artworkSha256) {
+      if (!FILE_ID.test(artworkFileId) || !SHA256.test(artworkSha256)) errors[`${p}.artworkFile`] = "Invalid Studio artwork reference.";
+    }
+    areas.push({
+      id, label, mockupUrl, box, widthIn, heightIn,
+      ...(artworkUrl ? { artworkUrl } : {}),
+      ...(artworkFileId ? { artworkFileId, artworkSha256 } : {}),
+    });
   });
 
   // Text rules
@@ -383,12 +402,20 @@ export function readTemplateConfig(raw: string | null | undefined): TemplateConf
   return { ...defaultTemplateConfig(), enabled: false };
 }
 
+function publicArea(area: PrintArea): PrintArea {
+  const copy = { ...area };
+  delete copy.artworkFileId;
+  delete copy.artworkSha256;
+  return copy;
+}
+
 /** The subset of the template the storefront needs (written to the product metafield). */
 export function toStorefrontConfig(config: TemplateConfig) {
   return {
     v: 2,
     enabled: config.enabled,
-    areas: config.areas,
+    // Studio file references are for print only; the storefront previews artworkUrl.
+    areas: config.areas.map(publicArea),
     text: config.text,
     images: {
       enabled: config.images.enabled,
@@ -544,7 +571,8 @@ function parseZoneDesign(template: TemplateConfig, input: unknown): Result<Desig
 /** Upload ids referenced by a design. */
 export function uploadIdsOf(design: { areas: Record<string, unknown> }): string[] {
   const ids = new Set<string>();
-  for (const layers of Object.values(design.areas)) {
+  // Untrusted input: a zone-only design may send fields and no areas.
+  for (const layers of Object.values(isObj(design.areas) ? design.areas : {})) {
     if (!Array.isArray(layers)) continue;
     for (const l of layers) {
       if (isObj(l) && l.type === "image" && typeof l.uploadId === "string") ids.add(l.uploadId);
