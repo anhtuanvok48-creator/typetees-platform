@@ -6,7 +6,7 @@
 -%}
 
 {%- if config and config.enabled -%}
-  {%- render 'tt-typography' -%}
+  {%- render 'tt-tokens' -%}
   <div
     class="tt-host"
     data-typetees-customizer
@@ -18,11 +18,16 @@
     style="--tt-accent: {{ block.settings.accent_color }};"
     {{ block.shopify_attributes }}
   >
-    {%- if block.settings.heading != blank -%}
-      <h2 class="tt-heading">{{ block.settings.heading | escape }}</h2>
-    {%- endif -%}
-    {%- if block.settings.subheading != blank -%}
-      <p class="tt-subheading">{{ block.settings.subheading | escape }}</p>
+    {%- if block.settings.heading != blank or block.settings.subheading != blank -%}
+      <div class="tt-intro">
+        <span class="tt-intro__badge">{{ 'customizer.badge' | t }}</span>
+        {%- if block.settings.heading != blank -%}
+          <h2 class="tt-heading">{{ block.settings.heading | escape }}</h2>
+        {%- endif -%}
+        {%- if block.settings.subheading != blank -%}
+          <p class="tt-subheading">{{ block.settings.subheading | escape }}</p>
+        {%- endif -%}
+      </div>
     {%- endif -%}
 
     <script type="application/json" data-config>{{ config | json }}</script>
@@ -57,7 +62,10 @@
         "saving": {{ 'customizer.saving' | t | json }},
         "uploading": {{ 'customizer.uploading' | t | json }},
         "restored": {{ 'customizer.restored' | t | json }},
-        "preview_title": {{ 'customizer.preview_title' | t | json }}
+        "preview_title": {{ 'customizer.preview_title' | t | json }},
+        "layers": {{ 'customizer.layers' | t | json }},
+        "tools": {{ 'customizer.tools' | t | json }},
+        "drag_hint": {{ 'customizer.drag_hint' | t | json }}
       }
     </script>
 
@@ -84,7 +92,7 @@
   "settings": [
     { "type": "text", "id": "heading", "label": "Heading", "default": "Make it yours" },
     { "type": "text", "id": "subheading", "label": "Subheading", "default": "Add your text or upload an image, then drag to position it." },
-    { "type": "color", "id": "accent_color", "label": "Accent color", "default": "#0B7A3E" },
+    { "type": "color", "id": "accent_color", "label": "Accent color", "default": "#2457E6" },
     {
       "type": "text",
       "id": "proxy_path",

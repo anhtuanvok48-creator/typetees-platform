@@ -20,6 +20,10 @@
     "saving": "Saving your design…",
     "uploading": "Uploading…",
     "restored": "We restored your last design.",
-    "preview_title": "Your design"
+    "preview_title": "Your design",
+    "layers": "Layers",
+    "tools": "Add to your design",
+    "drag_hint": "Drag to move. Select a layer to edit it.",
+    "badge": "Customize"
   }
 }

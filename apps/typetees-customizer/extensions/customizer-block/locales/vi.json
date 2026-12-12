@@ -1,0 +1,29 @@
+{
+  "customizer": {
+    "loading": "Đang tải trình thiết kế…",
+    "noscript": "Bật JavaScript để cá nhân hoá sản phẩm này.",
+    "not_configured": "Typetees customizer: sản phẩm này chưa được thiết lập. Hãy thêm nó trong ứng dụng Typetees.",
+    "add_text": "Thêm chữ",
+    "upload": "Tải ảnh lên",
+    "preview": "Xem trước",
+    "save": "Lưu thiết kế",
+    "my_designs": "Thiết kế của tôi",
+    "default_text": "Chữ của bạn",
+    "text": "Nội dung",
+    "font": "Phông chữ",
+    "color": "Màu",
+    "size": "Kích thước",
+    "align": "Căn lề",
+    "rotate": "Xoay",
+    "center": "Căn giữa",
+    "remove": "Xoá",
+    "saving": "Đang lưu thiết kế…",
+    "uploading": "Đang tải lên…",
+    "restored": "Đã khôi phục thiết kế gần nhất của bạn.",
+    "preview_title": "Thiết kế của bạn",
+    "layers": "Lớp",
+    "tools": "Thêm vào thiết kế",
+    "drag_hint": "Kéo để di chuyển. Chọn một lớp để chỉnh sửa.",
+    "badge": "Tự thiết kế"
+  }
+}

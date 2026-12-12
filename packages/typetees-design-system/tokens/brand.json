@@ -1,0 +1,106 @@
+{
+  "$comment": "Source of truth for Typetees brand tokens (colors, scale, shape, motion). Edit here, then run `npm run ds:sync`. Each key becomes a CSS custom property --tt-<group>-<name>. Generated files must never be edited by hand.",
+  "color": {
+    "$comment": "Core palette: cobalt, white, near black, lime. Proportion guide: white 65%, near black 20%, cobalt 12%, lime 3%. Tints and shades derive from the four core colors only. Functional colors are for feedback states and never decorative.",
+    "cobalt": "#2457E6",
+    "cobalt-hover": "#1C46C2",
+    "cobalt-press": "#16389C",
+    "cobalt-soft": "#EAF0FD",
+    "cobalt-line": "#BFD0F8",
+    "white": "#FFFFFF",
+    "ink": "#111318",
+    "ink-soft": "#4A4E59",
+    "ink-faint": "#6B707C",
+    "line": "#E3E5EA",
+    "line-strong": "#C9CCD3",
+    "surface": "#F5F6F8",
+    "lime": "#C8F169",
+    "lime-soft": "#F1FBD9",
+    "lime-ink": "#111318",
+    "error": "#C62828",
+    "error-soft": "#FDECEC",
+    "success": "#18794E",
+    "success-soft": "#E6F4EC",
+    "warning": "#7A5D00",
+    "warning-soft": "#FFF6D1",
+    "info": "#2457E6",
+    "info-soft": "#EAF0FD"
+  },
+  "text": {
+    "$comment": "Font sizes. Display sizes are fluid (clamp) and meant for BM Daniel headlines; use the base sizes for Be Vietnam Pro UI text.",
+    "xs": "0.75rem",
+    "sm": "0.875rem",
+    "base": "1rem",
+    "md": "1.125rem",
+    "lg": "1.375rem",
+    "xl": "1.75rem",
+    "2xl": "clamp(2rem, 1.55rem + 1.9vw, 2.75rem)",
+    "3xl": "clamp(2.5rem, 1.7rem + 3.4vw, 4.25rem)",
+    "4xl": "clamp(3rem, 1.6rem + 6vw, 6.5rem)"
+  },
+  "tracking": {
+    "tight": "-0.015em",
+    "normal": "0",
+    "display": "0.01em",
+    "wide": "0.08em"
+  },
+  "space": {
+    "0": "0",
+    "1": "0.25rem",
+    "2": "0.5rem",
+    "3": "0.75rem",
+    "4": "1rem",
+    "5": "1.25rem",
+    "6": "1.5rem",
+    "8": "2rem",
+    "10": "2.5rem",
+    "12": "3rem",
+    "16": "4rem",
+    "20": "5rem",
+    "24": "6rem"
+  },
+  "radius": {
+    "sm": "6px",
+    "md": "12px",
+    "lg": "20px",
+    "xl": "32px",
+    "pill": "999px"
+  },
+  "shadow": {
+    "$comment": "pop is the Typetees signature: a hard near-black offset, used sparingly on featured cards and primary buttons on hover.",
+    "sm": "0 1px 2px rgba(17, 19, 24, 0.06)",
+    "md": "0 6px 20px rgba(17, 19, 24, 0.08)",
+    "lg": "0 18px 48px rgba(17, 19, 24, 0.16)",
+    "pop": "4px 4px 0 #111318",
+    "pop-sm": "2px 2px 0 #111318"
+  },
+  "container": {
+    "sm": "40rem",
+    "md": "60rem",
+    "lg": "80rem",
+    "xl": "90rem"
+  },
+  "breakpoint": {
+    "$comment": "Reference values. CSS custom properties cannot be used in media queries, so stylesheets repeat these numbers: sm 480, md 768, lg 1024, xl 1440.",
+    "sm": "480px",
+    "md": "768px",
+    "lg": "1024px",
+    "xl": "1440px"
+  },
+  "motion": {
+    "fast": "120ms",
+    "base": "200ms",
+    "slow": "320ms",
+    "ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+  },
+  "focus": {
+    "$comment": "Focus ring: 3px cobalt outside a 2px white gap. On cobalt or ink backgrounds use the lime ring.",
+    "ring": "0 0 0 2px #FFFFFF, 0 0 0 5px #2457E6",
+    "ring-inverse": "0 0 0 2px #111318, 0 0 0 5px #C8F169"
+  },
+  "z": {
+    "header": "40",
+    "drawer": "50",
+    "toast": "60"
+  }
+}

@@ -1,7 +1,7 @@
 {% doc %}
   Outputs the theme's design tokens as CSS custom properties, generated from
   the global theme settings, and loads the fonts: the Typetees Design System
-  fonts (snippet tt-typography) by default, or the font pickers when the
+  fonts and --tt-* tokens (snippet tt-tokens) by default, or the font pickers when the
   merchant turns brand fonts off.
 
   @example
@@ -9,7 +9,7 @@
 {% enddoc %}
 
 {%- if settings.type_use_brand_fonts -%}
-  {%- render 'tt-typography' -%}
+  {%- render 'tt-tokens' -%}
 {%- endif -%}
 
 {% style %}

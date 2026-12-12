@@ -1,5 +1,6 @@
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
-import typographyHref from "./styles/typetees-typography.css?url";
+import tokensHref from "./styles/typetees-tokens.css?url";
+import componentsHref from "./styles/typetees-components.css?url";
 
 export default function App() {
   return (
@@ -20,7 +21,8 @@ export default function App() {
           type="font/woff2"
           crossOrigin="anonymous"
         />
-        <link rel="stylesheet" href={typographyHref} />
+        <link rel="stylesheet" href={tokensHref} />
+        <link rel="stylesheet" href={componentsHref} />
         <Meta />
         <Links />
       </head>

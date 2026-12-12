@@ -42,6 +42,36 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const STORAGE_PREFIX = "typetees:design:";
 
+// Static, trusted inline icons (24px grid, stroke = currentColor). Never interpolate user data here.
+const ICONS = {
+  text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  save: '<path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 3v5h8M7 21v-7h10v7"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  center: '<path d="M12 3v18M7 8h10M5 16h14"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+} as const;
+
+function icon(name: keyof typeof ICONS) {
+  const span = document.createElement("span");
+  span.className = "tt-ico";
+  span.setAttribute("aria-hidden", "true");
+  span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+  return span;
+}
+
+/** Button or label with a leading icon and a text label. */
+function withIcon<T extends HTMLElement>(node: T, name: keyof typeof ICONS, label: string): T {
+  const text = document.createElement("span");
+  text.textContent = label;
+  node.replaceChildren(icon(name), text);
+  return node;
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
@@ -178,9 +208,12 @@ export class Customizer {
 
   private buildDom() {
     const r = this.root;
+    r.classList.add("tt--layout");
 
-    this.tabs = el("div", { class: "tt-tabs", role: "tablist", "aria-label": this.t("areas", "Print areas") });
-    if (this.config.areas.length > 1) r.appendChild(this.tabs);
+    // Left (or top on narrow screens): print area tabs and the live product preview.
+    const stageCol = el("div", { class: "tt-col tt-col--stage" });
+    this.tabs = el("div", { class: "tt-tabs tt-area-tabs", role: "tablist", "aria-label": this.t("areas", "Print areas") });
+    if (this.config.areas.length > 1) stageCol.appendChild(this.tabs);
 
     this.stage = el("div", { class: "tt-stage" });
     this.mockup = el("img", { class: "tt-stage__photo", alt: "", draggable: "false" });
@@ -189,49 +222,62 @@ export class Customizer {
     this.overlay.setAttribute("class", "tt-stage__print");
     this.overlay.setAttribute("role", "img");
     this.stage.append(this.mockup, this.overlay);
-    r.appendChild(this.stage);
+    stageCol.appendChild(this.stage);
+    stageCol.appendChild(el("p", { class: "tt-stage__hint" }, this.t("drag_hint", "Drag to move. Select a layer to edit it.")));
+    r.appendChild(stageCol);
     this.bindDrag();
 
-    const toolbar = el("div", { class: "tt-toolbar" });
-    this.addTextBtn = el("button", { type: "button", class: "tt-btn" }, this.t("add_text", "Add text"));
+    // Right (or below): tools, layers, properties and actions.
+    const panel = el("div", { class: "tt-col tt-col--panel" });
+
+    const tools = el("div", { class: "tt-tools", role: "group", "aria-label": this.t("tools", "Add to your design") });
+    this.addTextBtn = withIcon(el("button", { type: "button", class: "tt-tool" }), "text", this.t("add_text", "Add text"));
     this.addTextBtn.addEventListener("click", () => this.addText());
-    if (this.config.text.enabled) toolbar.appendChild(this.addTextBtn);
+    if (this.config.text.enabled) tools.appendChild(this.addTextBtn);
 
     const inputId = `tt-upload-${uid()}`;
     this.uploadInput = el("input", { type: "file", id: inputId, class: "tt-visually-hidden", accept: (this.config.images.accept ?? ["image/png", "image/jpeg", "image/webp"]).join(",") });
-    this.uploadLabel = el("label", { for: inputId, class: "tt-btn" }, this.t("upload", "Upload image"));
+    this.uploadLabel = withIcon(el("label", { for: inputId, class: "tt-tool" }), "image", this.t("upload", "Upload image"));
     this.uploadInput.addEventListener("change", () => {
       const file = this.uploadInput.files?.[0];
       this.uploadInput.value = "";
       if (file) void this.uploadImage(file);
     });
-    if (this.config.images.enabled) toolbar.append(this.uploadInput, this.uploadLabel);
+    if (this.config.images.enabled) tools.append(this.uploadInput, this.uploadLabel);
+    panel.appendChild(tools);
 
-    const previewBtn = el("button", { type: "button", class: "tt-btn tt-btn--ghost" }, this.t("preview", "Preview"));
+    const layersHead = el("div", { class: "tt-panel-head" });
+    layersHead.appendChild(el("h3", { class: "tt-panel-title" }, this.t("layers", "Layers")));
+    panel.appendChild(layersHead);
+    this.layerList = el("ul", { class: "tt-layers", "aria-label": this.t("layers", "Layers") });
+    panel.appendChild(this.layerList);
+    this.props = el("div", { class: "tt-props" });
+    panel.appendChild(this.props);
+
+    this.errorBox = el("div", { class: "tt-error tt-notice tt-notice--error", role: "alert", hidden: "" });
+    panel.appendChild(this.errorBox);
+
+    const actions = el("div", { class: "tt-actions" });
+    const previewBtn = withIcon(el("button", { type: "button", class: "tt-btn tt-btn--secondary tt-btn--small" }), "eye", this.t("preview", "Preview"));
     previewBtn.addEventListener("click", () => this.openPreview());
-    toolbar.appendChild(previewBtn);
+    actions.appendChild(previewBtn);
 
-    const saveBtn = el("button", { type: "button", class: "tt-btn tt-btn--ghost" }, this.t("save", "Save design"));
+    const saveBtn = withIcon(el("button", { type: "button", class: "tt-btn tt-btn--secondary tt-btn--small" }), "save", this.t("save", "Save design"));
     saveBtn.addEventListener("click", () => void this.save().then((ok) => ok && this.setStatus(this.opts.loggedIn ? this.t("saved_account", "Saved to your account.") : this.t("saved_device", "Saved. It'll be here when you come back on this device."))));
-    toolbar.appendChild(saveBtn);
+    actions.appendChild(saveBtn);
 
     if (this.opts.loggedIn) {
-      const mine = el("button", { type: "button", class: "tt-btn tt-btn--ghost" }, this.t("my_designs", "My designs"));
+      const mine = withIcon(el("button", { type: "button", class: "tt-btn tt-btn--ghost tt-btn--small" }), "folder", this.t("my_designs", "My designs"));
       mine.addEventListener("click", () => void this.openMyDesigns());
-      toolbar.appendChild(mine);
+      actions.appendChild(mine);
     }
-    r.appendChild(toolbar);
+    panel.appendChild(actions);
 
-    this.layerList = el("ul", { class: "tt-layers", "aria-label": this.t("layers", "Layers") });
-    r.appendChild(this.layerList);
-    this.props = el("div", { class: "tt-props" });
-    r.appendChild(this.props);
-
-    this.errorBox = el("div", { class: "tt-error", role: "alert", hidden: "" });
     this.status = el("p", { class: "tt-status", "aria-live": "polite" });
-    r.append(this.errorBox, this.status);
+    panel.appendChild(this.status);
+    r.appendChild(panel);
 
-    this.dialog = el("dialog", { class: "tt-dialog", "aria-label": this.t("preview", "Preview") });
+    this.dialog = el("dialog", { class: "tt-dialog tt-modal", "aria-label": this.t("preview", "Preview") });
     r.appendChild(this.dialog);
 
     // Cart line properties. Disabled until a design is saved, so nothing stale is submitted.
@@ -264,7 +310,7 @@ export class Customizer {
     for (const area of this.config.areas) {
       const count = this.layers(area.id).length;
       const b = el("button", { type: "button", role: "tab", class: "tt-tab", "aria-selected": String(area.id === this.areaId) }, area.label);
-      if (count) b.appendChild(el("span", { class: "tt-tab__count", "aria-label": `${count} layers` }, String(count)));
+      if (count) b.appendChild(el("span", { class: "tt-tab__count tt-count", "aria-label": `${count} layers` }, String(count)));
       b.addEventListener("click", () => {
         this.areaId = area.id;
         this.selectedId = null;
@@ -332,14 +378,18 @@ export class Customizer {
       const li = el("li", { class: "tt-layer" + (layer.id === this.selectedId ? " is-selected" : "") });
       const name = layer.type === "text" ? `“${layer.text.split("\n")[0].slice(0, 24) || "…"}”` : this.t("image", "Image");
       const pick = el("button", { type: "button", class: "tt-layer__pick", "aria-pressed": String(layer.id === this.selectedId) }, name);
+      pick.prepend(icon(layer.type === "text" ? "text" : "image"));
       pick.addEventListener("click", () => this.select(layer.id));
-      const up = el("button", { type: "button", class: "tt-icon", "aria-label": this.t("forward", "Bring forward"), title: this.t("forward", "Bring forward") }, "↑");
+      const up = el("button", { type: "button", class: "tt-icon tt-icon-btn", "aria-label": this.t("forward", "Bring forward"), title: this.t("forward", "Bring forward") });
+      up.appendChild(icon("up"));
       up.disabled = i === layers.length - 1;
       up.addEventListener("click", () => this.reorder(i, i + 1));
-      const down = el("button", { type: "button", class: "tt-icon", "aria-label": this.t("backward", "Send backward"), title: this.t("backward", "Send backward") }, "↓");
+      const down = el("button", { type: "button", class: "tt-icon tt-icon-btn", "aria-label": this.t("backward", "Send backward"), title: this.t("backward", "Send backward") });
+      down.appendChild(icon("down"));
       down.disabled = i === 0;
       down.addEventListener("click", () => this.reorder(i, i - 1));
-      const del = el("button", { type: "button", class: "tt-icon tt-icon--danger", "aria-label": this.t("remove", "Remove"), title: this.t("remove", "Remove") }, "✕");
+      const del = el("button", { type: "button", class: "tt-icon tt-icon-btn tt-icon-btn--danger", "aria-label": this.t("remove", "Remove"), title: this.t("remove", "Remove") });
+      del.appendChild(icon("trash"));
       del.addEventListener("click", () => this.removeLayer(layer.id));
       li.append(pick, up, down, del);
       list.appendChild(li);
@@ -514,12 +564,12 @@ export class Customizer {
     this.field(this.t("rotate", "Rotate"), rot.input, rot.out);
 
     const row = el("div", { class: "tt-row" });
-    const center = el("button", { type: "button", class: "tt-btn tt-btn--small tt-btn--ghost" }, this.t("center", "Center"));
+    const center = withIcon(el("button", { type: "button", class: "tt-btn tt-btn--small tt-btn--secondary" }), "center", this.t("center", "Center"));
     center.addEventListener("click", () => {
       layer.x = 0.5;
       this.changed(false);
     });
-    const remove = el("button", { type: "button", class: "tt-btn tt-btn--small tt-btn--danger" }, this.t("remove", "Remove"));
+    const remove = withIcon(el("button", { type: "button", class: "tt-btn tt-btn--small tt-btn--danger" }), "trash", this.t("remove", "Remove"));
     remove.addEventListener("click", () => this.removeLayer(layer.id));
     row.append(center, remove);
     this.props.appendChild(row);
@@ -677,7 +727,8 @@ export class Customizer {
   private openPreview() {
     const d = this.dialog;
     d.innerHTML = "";
-    const close = el("button", { type: "button", class: "tt-dialog__close", "aria-label": this.t("close", "Close") }, "✕");
+    const close = el("button", { type: "button", class: "tt-dialog__close tt-icon-btn", "aria-label": this.t("close", "Close") });
+    close.appendChild(icon("close"));
     close.addEventListener("click", () => d.close());
     d.appendChild(close);
     d.appendChild(el("h2", { class: "tt-dialog__title" }, this.t("preview_title", "Your design")));
@@ -769,7 +820,8 @@ export class Customizer {
   private async openMyDesigns() {
     const d = this.dialog;
     d.innerHTML = "";
-    const close = el("button", { type: "button", class: "tt-dialog__close", "aria-label": this.t("close", "Close") }, "✕");
+    const close = el("button", { type: "button", class: "tt-dialog__close tt-icon-btn", "aria-label": this.t("close", "Close") });
+    close.appendChild(icon("close"));
     close.addEventListener("click", () => d.close());
     d.append(close, el("h2", { class: "tt-dialog__title" }, this.t("my_designs", "My designs")));
     const list = el("ul", { class: "tt-saved" });
@@ -782,7 +834,7 @@ export class Customizer {
       if (!res.designs.length) list.appendChild(el("li", {}, this.t("no_designs", "You haven't saved a design for this product yet.")));
       for (const s of res.designs) {
         const li = el("li");
-        const b = el("button", { type: "button", class: "tt-btn tt-btn--ghost" }, s.summary || this.t("untitled", "Untitled design"));
+        const b = el("button", { type: "button", class: "tt-btn tt-btn--secondary tt-btn--small" }, s.summary || this.t("untitled", "Untitled design"));
         const meta = el("small", {}, `${new Date(s.updatedAt).toLocaleDateString()}${s.status !== "draft" ? ` · ${this.t("ordered", "ordered")}` : ""}`);
         b.addEventListener("click", async () => {
           try {
