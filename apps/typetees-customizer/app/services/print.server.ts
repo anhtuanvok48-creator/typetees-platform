@@ -47,10 +47,17 @@ function svgToPng(svg: string, width: number) {
   return resvg.render().asPng();
 }
 
-export async function renderAreaPng(area: PrintArea, layers: Layer[], dpi: number, uploads: Map<string, UploadBytes>) {
+export async function renderAreaPng(
+  area: PrintArea,
+  layers: Layer[],
+  dpi: number,
+  uploads: Map<string, UploadBytes>,
+  artwork: UploadBytes | null = null,
+) {
   const { width, height } = printPixels(area, dpi);
   const svg = renderPrintSvg(area, layers, {
     width,
+    artwork: artwork ? dataUri(artwork) : null,
     resolveImage: (id) => {
       const u = uploads.get(id);
       return u ? dataUri(u) : null;
@@ -68,9 +75,11 @@ export async function renderMockupPng(
   mockup: UploadBytes | null,
   uploads: Map<string, UploadBytes>,
   width = 1200,
+  artwork: UploadBytes | null = null,
 ) {
   const svg = renderMockupSvg(area, layers, mockup ? dataUri(mockup) : null, {
     width,
+    artwork: artwork ? dataUri(artwork) : null,
     resolveImage: (id) => {
       const u = uploads.get(id);
       return u ? dataUri(u) : null;
@@ -87,6 +96,8 @@ export async function renderDesignFiles(input: {
   uploads: Map<string, UploadBytes>;
   /** Mockup photos per area id, already downloaded. */
   mockups?: Map<string, UploadBytes>;
+  /** Locked artwork per area id, already downloaded (print resolution). */
+  artworks?: Map<string, UploadBytes>;
 }): Promise<RenderedFile[]> {
   const files: RenderedFile[] = [];
   const pdf = await PDFDocument.create();
@@ -95,16 +106,19 @@ export async function renderDesignFiles(input: {
 
   for (const area of input.template.areas) {
     const layers = input.areas[area.id];
+    // Locked products print only the areas the customer personalized; the
+    // other panels use the merchant's master artwork file as is.
     if (!layers?.length) continue;
+    const artwork = input.artworks?.get(area.id) ?? null;
 
-    const { png, width, height } = await renderAreaPng(area, layers, input.template.dpi, input.uploads);
+    const { png, width, height } = await renderAreaPng(area, layers, input.template.dpi, input.uploads, artwork);
     files.push({ kind: "print_png", area: area.id, bytes: png, mimeType: "image/png", width, height, sha256: sha(png) });
 
     const page = pdf.addPage([area.widthIn * 72, area.heightIn * 72]);
     const image = await pdf.embedPng(png);
     page.drawImage(image, { x: 0, y: 0, width: area.widthIn * 72, height: area.heightIn * 72 });
 
-    const mockup = await renderMockupPng(area, layers, input.mockups?.get(area.id) ?? null, input.uploads);
+    const mockup = await renderMockupPng(area, layers, input.mockups?.get(area.id) ?? null, input.uploads, 1200, artwork);
     files.push({
       kind: "mockup",
       area: area.id,

@@ -15,6 +15,7 @@ import {
   type TextLayer,
   type UploadInfo,
 } from "../../app/customizer/schema";
+import { checkZoneValue, fitSizePt, normalizeZoneText, zoneLayer, type PersonalizationZone } from "../../app/customizer/zones";
 import { ApiError, createApi, type Api, type LoadedDesign } from "./api";
 
 type StorefrontConfig = TemplateConfig & { images: TemplateConfig["images"] & { accept?: string[] } };
@@ -123,6 +124,7 @@ export class Customizer {
   private uploadInput!: HTMLInputElement;
   private uploadLabel!: HTMLLabelElement;
   private dialog!: HTMLDialogElement;
+  private zoneErrors = new Map<string, HTMLElement>();
   private hiddenSummary!: HTMLInputElement;
   private hiddenId!: HTMLInputElement;
 
@@ -172,7 +174,13 @@ export class Customizer {
   }
 
   private get layerCount() {
+    if (this.zoneMode) return Object.keys(this.doc.fields ?? {}).length;
     return Object.values(this.doc.areas).reduce((n, ls) => n + ls.length, 0);
+  }
+
+  /** Locked artwork with predefined personalization zones. */
+  private get zoneMode() {
+    return (this.config.zones?.length ?? 0) > 0;
   }
 
   // -------------------------------------------------------------------------
@@ -184,6 +192,7 @@ export class Customizer {
     this.root.innerHTML = "";
     this.loadFonts();
     this.buildDom();
+    if (this.zoneMode) this.doc = { version: 1, areas: this.zoneLayers({}), fields: {} };
     this.bindForm();
     this.bindVariantChanges();
     this.renderAll();
@@ -191,7 +200,8 @@ export class Customizer {
   }
 
   private loadFonts() {
-    const css = this.config.text.fonts
+    const families = [...new Set([...this.config.text.fonts, ...(this.config.zones ?? []).map((z) => z.font)])];
+    const css = families
       .map((family) => fontByFamily(family))
       .filter(Boolean)
       .map((f) => `@font-face{font-family:"${f!.family}";src:url("${this.api.fontUrl(f!.id)}") format("truetype");font-display:swap;}`)
@@ -202,7 +212,7 @@ export class Customizer {
       document.head.appendChild(style);
     }
     if ("fonts" in document) {
-      Promise.all(this.config.text.fonts.map((f) => document.fonts.load(`32px "${f}"`).catch(() => null))).then(() => this.renderStage());
+      Promise.all(families.map((f) => document.fonts.load(`32px "${f}"`).catch(() => null))).then(() => this.renderStage());
     }
   }
 
@@ -223,12 +233,13 @@ export class Customizer {
     this.overlay.setAttribute("role", "img");
     this.stage.append(this.mockup, this.overlay);
     stageCol.appendChild(this.stage);
-    stageCol.appendChild(el("p", { class: "tt-stage__hint" }, this.t("drag_hint", "Drag to move. Select a layer to edit it.")));
+    if (!this.zoneMode) stageCol.appendChild(el("p", { class: "tt-stage__hint" }, this.t("drag_hint", "Drag to move. Select a layer to edit it.")));
     r.appendChild(stageCol);
-    this.bindDrag();
+    if (!this.zoneMode) this.bindDrag();
 
     // Right (or below): tools, layers, properties and actions.
     const panel = el("div", { class: "tt-col tt-col--panel" });
+    if (this.zoneMode) this.buildZoneFields(panel);
 
     const tools = el("div", { class: "tt-tools", role: "group", "aria-label": this.t("tools", "Add to your design") });
     this.addTextBtn = withIcon(el("button", { type: "button", class: "tt-tool" }), "text", this.t("add_text", "Add text"));
@@ -244,15 +255,16 @@ export class Customizer {
       if (file) void this.uploadImage(file);
     });
     if (this.config.images.enabled) tools.append(this.uploadInput, this.uploadLabel);
-    panel.appendChild(tools);
-
-    const layersHead = el("div", { class: "tt-panel-head" });
-    layersHead.appendChild(el("h3", { class: "tt-panel-title" }, this.t("layers", "Layers")));
-    panel.appendChild(layersHead);
     this.layerList = el("ul", { class: "tt-layers", "aria-label": this.t("layers", "Layers") });
-    panel.appendChild(this.layerList);
     this.props = el("div", { class: "tt-props" });
-    panel.appendChild(this.props);
+    if (!this.zoneMode) {
+      panel.appendChild(tools);
+      const layersHead = el("div", { class: "tt-panel-head" });
+      layersHead.appendChild(el("h3", { class: "tt-panel-title" }, this.t("layers", "Layers")));
+      panel.appendChild(layersHead);
+      panel.appendChild(this.layerList);
+      panel.appendChild(this.props);
+    }
 
     this.errorBox = el("div", { class: "tt-error tt-notice tt-notice--error", role: "alert", hidden: "" });
     panel.appendChild(this.errorBox);
@@ -291,6 +303,93 @@ export class Customizer {
       this.hiddenId.setAttribute("form", formId);
     }
     r.append(this.hiddenSummary, this.hiddenId);
+  }
+
+  // -------------------------------------------------------------------------
+  // Personalization zones (locked artwork)
+  // -------------------------------------------------------------------------
+
+  private buildZoneFields(panel: HTMLElement) {
+    const wrap = el("div", { class: "tt-zones", role: "group", "aria-label": this.t("personalize", "Personalize") });
+    wrap.appendChild(el("h3", { class: "tt-panel-title" }, this.t("personalize", "Personalize")));
+    wrap.appendChild(el("p", { class: "tt-zones__note" }, this.t("zones_note", "The artwork is fixed. Add your personal touch below.")));
+    for (const zone of this.config.zones) {
+      const id = `tt-z-${zone.id}-${uid()}`;
+      const field = el("div", { class: "tt-field tt-zone" });
+      const label = el("label", { for: id }, zone.required ? zone.label : `${zone.label} ${this.t("optional", "(optional)")}`);
+      const error = el("small", { class: "tt-zone__error", "aria-live": "polite" });
+      this.zoneErrors.set(zone.id, error);
+      let control: HTMLInputElement | HTMLSelectElement;
+      if (zone.kind === "choice") {
+        const select = el("select", { id });
+        select.appendChild(el("option", { value: "" }, zone.placeholder || this.t("choose", "Choose one")));
+        for (const o of zone.options) select.appendChild(el("option", { value: o }, o));
+        select.addEventListener("change", () => this.setField(zone, select.value));
+        control = select;
+        field.append(label, control, error);
+      } else {
+        const input = el("input", {
+          id,
+          type: "text",
+          autocomplete: "off",
+          spellcheck: "false",
+          maxlength: String(zone.maxLength),
+          placeholder: zone.placeholder,
+          "data-zone": zone.id,
+        });
+        if (zone.uppercase) input.style.textTransform = "uppercase";
+        const counter = el("small", { class: "tt-counter" }, `0/${zone.maxLength}`);
+        input.addEventListener("input", () => {
+          counter.textContent = `${[...input.value].length}/${zone.maxLength}`;
+          this.setField(zone, input.value);
+        });
+        control = input;
+        field.append(label, control, counter, error);
+      }
+      control.dataset.zone = zone.id;
+      wrap.appendChild(field);
+    }
+    panel.appendChild(wrap);
+  }
+
+  private setField(zone: PersonalizationZone, raw: string) {
+    const value = zone.kind === "choice" ? raw.trim() : normalizeZoneText(zone, raw);
+    const fields = { ...(this.doc.fields ?? {}) };
+    if (value) fields[zone.id] = value;
+    else delete fields[zone.id];
+    this.doc = { version: 1, areas: this.zoneLayers(fields), fields };
+    this.clearError();
+    this.markUnsaved();
+    this.renderStage();
+    this.renderTabs();
+  }
+
+  /** Builds preview layers, skipping values that can't print (shown as field errors). */
+  private zoneLayers(fields: Record<string, string>) {
+    const areas: DesignDocument["areas"] = {};
+    for (const zone of this.config.zones) {
+      const area = this.config.areas.find((a) => a.id === zone.areaId);
+      if (!area) continue;
+      const value = fields[zone.id] ?? "";
+      const problem = value ? checkZoneValue(zone, value, area) : null;
+      const err = this.zoneErrors.get(zone.id);
+      if (err) err.textContent = problem ?? "";
+      const printed = problem ? "" : value || normalizeZoneText(zone, zone.defaultValue);
+      if (!printed) continue;
+      (areas[area.id] ??= []).push(zoneLayer(zone, printed, area, fitSizePt(zone, printed, area) || zone.minSizePt));
+    }
+    return areas;
+  }
+
+  private fillZoneInputs() {
+    for (const zone of this.config.zones) {
+      const control = this.root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-zone="${zone.id}"]`);
+      if (control) control.value = this.doc.fields?.[zone.id] ?? "";
+    }
+  }
+
+  private artworkFor(area: PrintArea): ResolvedImage | null {
+    return area.artworkUrl ? { href: shopifyImage(area.artworkUrl, 1600), width: 1000, height: 1000 } : null;
   }
 
   // -------------------------------------------------------------------------
@@ -348,7 +447,13 @@ export class Customizer {
     o.style.width = `${area.box.width * 100}%`;
     o.style.aspectRatio = `${area.widthIn} / ${area.heightIn}`;
     o.setAttribute("aria-label", `${area.label}: ${this.layers().length} layers`);
-    o.innerHTML = renderLayers(area, this.layers(), { width: VIEW_W, resolveImage: this.resolveImage, guides: true, idPrefix: `tt${area.id}` });
+    o.innerHTML = renderLayers(area, this.layers(), {
+      width: VIEW_W,
+      resolveImage: this.resolveImage,
+      guides: !this.zoneMode,
+      idPrefix: `tt${area.id}`,
+      artwork: this.artworkFor(area),
+    });
 
     const sel = this.selectedId ? (o.querySelector(`[data-layer=${JSON.stringify(this.selectedId)}]`) as SVGGraphicsElement | null) : null;
     if (sel) {
@@ -735,7 +840,7 @@ export class Customizer {
     const grid = el("div", { class: "tt-dialog__grid" });
     for (const area of this.config.areas) {
       const layers = this.layers(area.id);
-      if (!layers.length && this.config.areas.length > 1) continue;
+      if (!layers.length && !area.artworkUrl && this.config.areas.length > 1) continue;
       const fig = el("figure", { class: "tt-dialog__item" });
       const photo = this.mockupUrl(area);
       const ratio = this.mockup.naturalWidth && area.id === this.areaId ? this.mockup.naturalHeight / this.mockup.naturalWidth : 1.2;
@@ -743,6 +848,7 @@ export class Customizer {
         width: 1000,
         resolveImage: this.resolveImage,
         idPrefix: `ttp${area.id}`,
+        artwork: this.artworkFor(area),
       });
       fig.appendChild(el("figcaption", {}, area.label));
       grid.appendChild(fig);
@@ -804,9 +910,19 @@ export class Customizer {
   private applyDesign(design: LoadedDesign) {
     for (const [id, u] of Object.entries(design.uploads)) this.uploads.set(id, u);
     // Keep only areas this template still has.
-    const areas: DesignDocument["areas"] = {};
-    for (const a of this.config.areas) if (design.document.areas[a.id]) areas[a.id] = design.document.areas[a.id];
-    this.doc = { version: 1, areas };
+    if (this.zoneMode) {
+      const fields: Record<string, string> = {};
+      for (const z of this.config.zones) {
+        const v = design.document.fields?.[z.id];
+        if (typeof v === "string" && v) fields[z.id] = v;
+      }
+      this.doc = { version: 1, areas: this.zoneLayers(fields), fields };
+      this.fillZoneInputs();
+    } else {
+      const areas: DesignDocument["areas"] = {};
+      for (const a of this.config.areas) if (design.document.areas[a.id]) areas[a.id] = design.document.areas[a.id];
+      this.doc = { version: 1, areas };
+    }
     this.designId = design.id;
     this.token = design.token;
     this.carted = true; // a design opened from the server may already be in a cart
@@ -862,10 +978,14 @@ export class Customizer {
 
   private validate(): string[] {
     const uploads = new Map<string, UploadInfo>([...this.uploads].map(([id, u]) => [id, { id, width: u.width, height: u.height }]));
-    const doc = { version: 1, areas: Object.fromEntries(Object.entries(this.doc.areas).filter(([, ls]) => ls.length)) };
+    const doc = { version: 1, areas: Object.fromEntries(Object.entries(this.doc.areas).filter(([, ls]) => ls.length)), fields: this.doc.fields ?? {} };
     const result = parseDesign(this.config, doc, { uploads });
     if (result.ok) return [];
     return Object.entries(result.errors).map(([key, msg]) => {
+      if (key.startsWith("fields.")) {
+        const zone = this.config.zones.find((z) => z.id === key.slice(7));
+        return zone ? `${zone.label}: ${msg}` : msg;
+      }
       const areaId = key.split(".")[1];
       const area = this.config.areas.find((a) => a.id === areaId);
       return area && this.config.areas.length > 1 ? `${area.label}: ${msg}` : msg;
@@ -879,7 +999,8 @@ export class Customizer {
       return false;
     }
     this.setBusy(true, this.t("saving", "Saving your design…"));
-    const doc = { version: 1 as const, areas: Object.fromEntries(Object.entries(this.doc.areas).filter(([, ls]) => ls.length)) };
+    const doc: DesignDocument = { version: 1, areas: Object.fromEntries(Object.entries(this.doc.areas).filter(([, ls]) => ls.length)) };
+    if (this.zoneMode) doc.fields = this.doc.fields ?? {};
     try {
       let res;
       try {
@@ -1032,6 +1153,7 @@ export function initCustomizers(scope: ParentNode = document) {
     if (!config?.enabled || !config.areas?.length) return;
     // Fill fields older metafield versions may lack.
     config.text.fonts = config.text.fonts.filter((f) => FONT_CATALOG.some((c) => c.family === f));
+    config.zones = Array.isArray(config.zones) ? config.zones.filter((z) => FONT_CATALOG.some((c) => c.family === z.font)) : [];
     host.dataset.ttReady = "true";
     const mountPoint = host.querySelector<HTMLElement>("[data-mount]") ?? host;
     new Customizer({

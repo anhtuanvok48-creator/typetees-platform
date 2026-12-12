@@ -2,6 +2,9 @@
 // the print renderer and the storefront bundle. Pure: no Node, DB or DOM APIs.
 
 import { FONT_FAMILIES } from "./fonts";
+import { buildZoneDesign, parseZones, type PersonalizationZone } from "./zones";
+
+export type { PersonalizationZone } from "./zones";
 
 // ---------------------------------------------------------------------------
 // Template (merchant settings per product)
@@ -26,6 +29,11 @@ export interface PrintArea {
   /** Physical print size. */
   widthIn: number;
   heightIn: number;
+  /**
+   * Locked artwork printed under the customer's text, an https image on the
+   * Shopify CDN at print resolution. Empty for blank products.
+   */
+  artworkUrl?: string;
 }
 
 export type Align = "left" | "center" | "right";
@@ -59,6 +67,11 @@ export interface TemplateConfig {
   dpi: number;
   /** Require at least one layer somewhere before add to cart. */
   requireDesign: boolean;
+  /**
+   * Personalization zones. When present the product is "locked": customers
+   * fill these fields only, with no free text layers and no uploads.
+   */
+  zones: PersonalizationZone[];
 }
 
 export const LIMITS = {
@@ -70,7 +83,7 @@ export const LIMITS = {
   maxSizePt: 400,
   maxFileMb: 25,
   maxPrintIn: 40,
-  dpiOptions: [150, 200, 300] as number[],
+  dpiOptions: [150, 200, 300, 400, 500] as number[],
 };
 
 export const ACCEPTED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
@@ -110,6 +123,7 @@ export function defaultTemplateConfig(): TemplateConfig {
     images: { enabled: true, maxFileMb: 15, minDpi: 150, maxLayersPerArea: 2 },
     dpi: 300,
     requireDesign: true,
+    zones: [],
   };
 }
 
@@ -149,6 +163,8 @@ export interface DesignDocument {
   version: 1;
   /** Layers per print area id. Areas without layers may be omitted. */
   areas: Record<string, Layer[]>;
+  /** Locked products: the customer's value per personalization zone id. */
+  fields?: Record<string, string>;
 }
 
 /** What the server knows about an uploaded image, used to check a design. */
@@ -273,7 +289,9 @@ export function parseTemplateConfig(input: unknown): Result<TemplateConfig> {
     if (!inRange(widthIn, 0.5, LIMITS.maxPrintIn) || !inRange(heightIn, 0.5, LIMITS.maxPrintIn)) {
       errors[`${p}.size`] = `Print size must be between 0.5 and ${LIMITS.maxPrintIn} inches.`;
     }
-    areas.push({ id, label, mockupUrl, box, widthIn, heightIn });
+    const artworkUrl = typeof a.artworkUrl === "string" ? a.artworkUrl.trim() : "";
+    if (!isSafeImageUrl(artworkUrl)) errors[`${p}.artworkUrl`] = "Use an https image URL.";
+    areas.push({ id, label, mockupUrl, box, widthIn, heightIn, ...(artworkUrl ? { artworkUrl } : {}) });
   });
 
   // Text rules
@@ -331,7 +349,10 @@ export function parseTemplateConfig(input: unknown): Result<TemplateConfig> {
     errors["images.maxLayersPerArea"] = `Enter 1 to ${LIMITS.maxLayersPerArea}.`;
   }
 
-  if (!text.enabled && !images.enabled) errors.form = "Allow text, images, or both.";
+  const zones = parseZones(input.zones, areas, errors);
+  if (zones.length && images.enabled) errors["images.enabled"] = "Turn off image uploads on products with personalization zones.";
+  if (zones.length && text.enabled) errors["text.enabled"] = "Turn off free text on products with personalization zones.";
+  if (!zones.length && !text.enabled && !images.enabled) errors.form = "Allow text, images, or both.";
 
   const dpi = num(input.dpi);
   if (!LIMITS.dpiOptions.includes(dpi)) errors.dpi = `Choose ${LIMITS.dpiOptions.join(", ")} DPI.`;
@@ -346,6 +367,7 @@ export function parseTemplateConfig(input: unknown): Result<TemplateConfig> {
       images,
       dpi,
       requireDesign: input.requireDesign !== false,
+      zones,
     },
   };
 }
@@ -377,6 +399,7 @@ export function toStorefrontConfig(config: TemplateConfig) {
     },
     dpi: config.dpi,
     requireDesign: config.requireDesign,
+    zones: config.zones,
   };
 }
 
@@ -397,6 +420,7 @@ export function parseDesign(
   if (!template.enabled) {
     return { ok: false, errors: { form: "Customization is turned off for this product." } };
   }
+  if (template.zones.length) return parseZoneDesign(template, input);
   if (!isObj(input) || !isObj(input.areas)) return { ok: false, errors: { form: "Invalid design." } };
 
   const errors: Errors = {};
@@ -505,6 +529,18 @@ export function parseDesign(
   return { ok: true, value: out };
 }
 
+/** Locked products: the design is rebuilt from field values, never from client layers. */
+function parseZoneDesign(template: TemplateConfig, input: unknown): Result<DesignDocument> {
+  const fields = isObj(input) && isObj(input.fields) ? input.fields : {};
+  const built = buildZoneDesign(template.zones, template.areas, fields);
+  if (!built.ok) return built;
+  const filled = Object.keys(built.value.fields).length;
+  if (template.requireDesign && filled === 0) {
+    return { ok: false, errors: { form: "Fill in your personalization." } };
+  }
+  return { ok: true, value: { version: 1, areas: built.value.areas, fields: built.value.fields } };
+}
+
 /** Upload ids referenced by a design. */
 export function uploadIdsOf(design: { areas: Record<string, unknown> }): string[] {
   const ids = new Set<string>();
@@ -519,6 +555,13 @@ export function uploadIdsOf(design: { areas: Record<string, unknown> }): string[
 
 /** Short human summary used in cart line properties, e.g. "Front: “Team 2026”, 1 image". */
 export function summarizeDesign(template: TemplateConfig, design: DesignDocument): string {
+  if (template.zones.length) {
+    return template.zones
+      .filter((z) => design.fields?.[z.id])
+      .map((z) => `${z.label}: “${design.fields![z.id]}”`)
+      .join(" · ")
+      .slice(0, 250);
+  }
   const parts: string[] = [];
   for (const area of template.areas) {
     const layers = design.areas[area.id];

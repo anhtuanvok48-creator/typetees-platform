@@ -29,6 +29,29 @@ export async function fetchMockup(url: string, fetchImpl: typeof fetch = fetch):
   return { bytes: data, mimeType: "image/png", width: info.width, height: info.height };
 }
 
+const MAX_ARTWORK_BYTES = 60 * 1024 * 1024;
+const MAX_ARTWORK_PIXELS = 12_000 * 12_000;
+
+/**
+ * Downloads a locked artwork file at full resolution. Only Shopify CDN hosts
+ * (prevents SSRF); decoded and re-encoded as PNG so only real images pass.
+ */
+export async function fetchArtwork(url: string, fetchImpl: typeof fetch = fetch): Promise<UploadBytes | null> {
+  let parsed: URL;
+  try {
+    parsed = new URL(url.startsWith("//") ? `https:${url}` : url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" || !MOCKUP_HOSTS.test(parsed.hostname)) return null;
+  const res = await fetchImpl(parsed, { signal: AbortSignal.timeout(30_000), redirect: "error" });
+  if (!res.ok) throw new Error(`Artwork download failed: ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > MAX_ARTWORK_BYTES) throw new Error("Artwork image is too large");
+  const { data, info } = await sharp(buf, { limitInputPixels: MAX_ARTWORK_PIXELS }).png().toBuffer({ resolveWithObject: true });
+  return { bytes: data, mimeType: "image/png", width: info.width, height: info.height };
+}
+
 export async function renderDesignJob(
   shop: string,
   designId: string,
@@ -62,7 +85,17 @@ export async function renderDesignJob(
     }
   }
 
-  const rendered = await renderDesignFiles({ template, areas: document.areas, uploads, mockups });
+  // Locked artwork is part of the print file, so a failed download fails the
+  // job (it retries) instead of producing a print file without the artwork.
+  const artworks = new Map<string, UploadBytes>();
+  for (const area of template.areas) {
+    if (!document.areas[area.id]?.length || !area.artworkUrl) continue;
+    const art = await fetchArtwork(area.artworkUrl, deps.fetchImpl);
+    if (!art) throw new Error(`Artwork URL for ${area.id} is not on the Shopify CDN`);
+    artworks.set(area.id, art);
+  }
+
+  const rendered = await renderDesignFiles({ template, areas: document.areas, uploads, mockups, artworks });
 
   // Replace earlier output so regenerating never leaves stale files behind.
   for (const kind of ["print_png", "print_pdf", "mockup"] as const) await deleteFiles({ shop, designId, kind });

@@ -19,6 +19,8 @@ export interface RenderOptions {
   guides?: boolean;
   /** Prefix for element ids so several SVGs can share a page. */
   idPrefix?: string;
+  /** Locked artwork drawn under the layers, stretched to the whole print area. */
+  artwork?: ResolvedImage | null;
 }
 
 export function escapeXml(s: string): string {
@@ -88,6 +90,9 @@ export function renderLayers(area: PrintArea, layers: Layer[], opts: RenderOptio
       return image ? imageElement(layer, W, H, image) : "";
     })
     .join("");
+  const artwork = opts.artwork
+    ? `<image class="tt-artwork" href="${escapeXml(opts.artwork.href)}" width="${fmt(W)}" height="${fmt(H)}" preserveAspectRatio="none" pointer-events="none"/>`
+    : "";
   const guides = opts.guides
     ? // Light + dark dashes stay visible on any garment color.
       `<g class="tt-guides" fill="none" pointer-events="none">` +
@@ -96,7 +101,7 @@ export function renderLayers(area: PrintArea, layers: Layer[], opts: RenderOptio
     : "";
   return (
     `<defs><clipPath id="${clipId}"><rect width="${fmt(W)}" height="${fmt(H)}"/></clipPath></defs>` +
-    `<g clip-path="url(#${clipId})">${body}</g>${guides}`
+    `<g clip-path="url(#${clipId})">${artwork}${body}</g>${guides}`
   );
 }
 

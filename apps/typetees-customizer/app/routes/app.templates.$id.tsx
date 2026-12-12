@@ -182,6 +182,13 @@ function AreaEditor({
             <s-number-field label="Print width" suffix="in" min={0.5} max={LIMITS.maxPrintIn} step={0.25} value={String(area.widthIn)} error={e("size")} onInput={(ev) => onChange({ ...area, widthIn: Number(val(ev)) })} />
             <s-number-field label="Print height" suffix="in" min={0.5} max={LIMITS.maxPrintIn} step={0.25} value={String(area.heightIn)} onInput={(ev) => onChange({ ...area, heightIn: Number(val(ev)) })} />
           </s-grid>
+          <s-text-field
+            label="Locked artwork (optional)"
+            details="Shopify CDN URL of the print-ready artwork for this area. It's printed under the personalization and customers can't move or change it."
+            value={area.artworkUrl ?? ""}
+            error={e("artworkUrl")}
+            onInput={(ev) => onChange({ ...area, artworkUrl: val(ev).trim() })}
+          />
           {canRemove && (
             <s-stack direction="inline">
               <s-button tone="critical" variant="tertiary" onClick={onRemove}>
@@ -226,6 +233,8 @@ export default function TemplateEditor() {
   const shopify = useAppBridge();
   const [config, setConfig] = useState<TemplateConfig>(template.config);
   const [colorsText, setColorsText] = useState(template.config.text.colors.join(", "));
+  const [zonesText, setZonesText] = useState(template.config.zones.length ? JSON.stringify(template.config.zones, null, 2) : "");
+  const [zonesJsonError, setZonesJsonError] = useState("");
   const errors: Record<string, string> = result?.errors ?? {};
   const saving = navigation.state === "submitting" && navigation.formData?.get("intent") !== "delete";
 
@@ -241,7 +250,17 @@ export default function TemplateEditor() {
 
   const save = () => {
     const colors = colorsText.split(/[,\s]+/).filter(Boolean);
-    submit({ config: JSON.stringify({ ...config, text: { ...config.text, colors } }) }, { method: "POST" });
+    let zones: unknown = [];
+    if (zonesText.trim()) {
+      try {
+        zones = JSON.parse(zonesText);
+      } catch {
+        setZonesJsonError("Personalization zones must be valid JSON.");
+        return;
+      }
+    }
+    setZonesJsonError("");
+    submit({ config: JSON.stringify({ ...config, text: { ...config.text, colors }, zones }) }, { method: "POST" });
   };
   const remove = () => {
     if (confirm("Remove the customizer from this product? Existing ordered designs and print files are kept.")) {
@@ -252,7 +271,7 @@ export default function TemplateEditor() {
     const n = config.areas.length + 1;
     const label = `Area ${n}`;
     set({
-      areas: [...config.areas, { id: slugifyAreaId(label), label, mockupUrl: "", box: { x: 0.3, y: 0.25, width: 0.4, height: 0.45 }, widthIn: 10, heightIn: 12 }],
+      areas: [...config.areas, { id: slugifyAreaId(label), label, mockupUrl: "", artworkUrl: "", box: { x: 0.3, y: 0.25, width: 0.4, height: 0.45 }, widthIn: 10, heightIn: 12 }],
     });
   };
   const errorList = Object.entries(errors).filter(([k]) => k !== "form");
@@ -332,6 +351,32 @@ export default function TemplateEditor() {
               <s-button onClick={addArea}>Add print area</s-button>
             </s-stack>
           )}
+        </s-stack>
+      </s-section>
+
+      <s-section heading="Personalization zones">
+        <s-stack direction="block" gap="base">
+          <s-paragraph>
+            For products with locked artwork: up to 2 predefined text fields (a name, initials or a slogan picked from a list). When
+            zones are set, free text and image uploads must be off. Leave empty for a free-form customizer.
+          </s-paragraph>
+          {config.zones.length > 0 && (
+            <s-unordered-list>
+              {config.zones.map((z) => (
+                <s-list-item key={z.id}>
+                  {z.label} ({z.kind === "choice" ? `${z.options.length} options` : `up to ${z.maxLength} characters`}, {z.font}, {z.color}
+                  {z.required ? ", required" : ""}) on {config.areas.find((a) => a.id === z.areaId)?.label ?? z.areaId}
+                </s-list-item>
+              ))}
+            </s-unordered-list>
+          )}
+          <s-text-area
+            label="Zones (JSON)"
+            rows={12}
+            value={zonesText}
+            error={zonesJsonError || errors.zones || Object.entries(errors).find(([k]) => k.startsWith("zones."))?.[1]}
+            onInput={(e) => setZonesText(val(e))}
+          />
         </s-stack>
       </s-section>
 

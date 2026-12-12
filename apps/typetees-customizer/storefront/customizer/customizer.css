@@ -205,7 +205,8 @@
 .tt-field > label,
 .tt-field > .tt-label { font-weight: var(--tt-font-weight-semibold); font-size: var(--tt-text-sm); }
 .tt-field textarea,
-.tt-field select {
+.tt-field select,
+.tt-zone input[type="text"] {
   width: 100%;
   min-height: 44px;
   padding: 0.6rem 0.8rem;
@@ -218,7 +219,8 @@
 }
 .tt-field textarea { resize: vertical; min-height: 2.9rem; }
 .tt-field textarea:focus,
-.tt-field select:focus { outline: none; border-color: var(--tt-color-cobalt); box-shadow: 0 0 0 3px var(--tt-color-cobalt-line); }
+.tt-field select:focus,
+.tt-zone input[type="text"]:focus { outline: none; border-color: var(--tt-color-cobalt); box-shadow: 0 0 0 3px var(--tt-color-cobalt-line); }
 .tt-field input[type="range"] { width: 100%; accent-color: var(--tt-color-cobalt); }
 .tt-field output { font-size: var(--tt-text-sm); color: var(--tt-color-ink-soft); justify-self: end; font-variant-numeric: tabular-nums; }
 .tt-counter { justify-self: end; font-size: var(--tt-text-sm); color: var(--tt-color-ink-soft); }
@@ -268,3 +270,10 @@
 @media (prefers-reduced-motion: reduce) {
   .tt-stage__photo, .tt-tool, .tt-layer { transition: none; }
 }
+
+/* ---------- Personalization zones (locked artwork) ---------- */
+.tt-zones { display: grid; gap: var(--tt-space-4); padding: var(--tt-space-4); border-radius: var(--tt-radius-lg); background: var(--tt-color-surface); }
+.tt-zones__note { margin: 0; font-size: var(--tt-text-sm); color: var(--tt-color-ink-soft); }
+.tt-zone { display: grid; gap: var(--tt-space-2); }
+.tt-zone__error { color: var(--tt-color-error); font-size: var(--tt-text-sm); font-weight: var(--tt-font-weight-semibold); }
+.tt-zone__error:empty { display: none; }
