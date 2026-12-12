@@ -1,0 +1,252 @@
+{
+  "generatedAt": "2026-12-12T07:09:59.096Z",
+  "products": {
+    "stickers": {
+      "dir": "1-stickers",
+      "handle": "skate-club-sticker-sheet",
+      "zoneArea": "sheet",
+      "stageBox": {
+        "x": 0.06875,
+        "y": 0.18771551724137933,
+        "width": 0.8625,
+        "height": 0.6245689655172414
+      },
+      "areas": {
+        "sheet": {
+          "file": "production/sheet.png",
+          "width": 3425,
+          "height": 2480,
+          "dpi": 300,
+          "mm": {
+            "w": 290,
+            "h": 210
+          },
+          "viewId": 1,
+          "sha256": "2450ac4571cb23d2e73f2d9e832a85aad09a0d922d9e631c9074b896b0d869bf",
+          "bytes": 272699
+        }
+      },
+      "previews": [
+        "preview-1.png",
+        "preview-2.png"
+      ],
+      "mockup": "mockup-blank.png"
+    },
+    "hawaiian": {
+      "dir": "2-hawaiian",
+      "handle": "tropical-after-hours-hawaiian-shirt",
+      "zoneArea": "front",
+      "stageBox": {
+        "x": 0.12621783426110697,
+        "y": 0.05625,
+        "width": 0.7475643314777861,
+        "height": 0.9
+      },
+      "areas": {
+        "front": {
+          "file": "production/front.png",
+          "width": 4252,
+          "height": 5119,
+          "dpi": 150,
+          "mm": {
+            "label": "Front",
+            "w": 720,
+            "h": 866.8150321177482
+          },
+          "viewId": 1,
+          "sha256": "e277dd1720de9532e2026bce2fdef600f12fe30858a0784b054ed7a6691cde1f",
+          "bytes": 638008
+        },
+        "back": {
+          "file": "production/back.png",
+          "width": 4252,
+          "height": 5091,
+          "dpi": 150,
+          "mm": {
+            "label": "Back",
+            "w": 720,
+            "h": 862.0674579976107
+          },
+          "viewId": 2,
+          "sha256": "f2a234c4c98f6571bc83364fdc565942efb67f35663a8ed516131e46180bf242",
+          "bytes": 610802
+        },
+        "sleeve-left": {
+          "file": "production/sleeve-left.png",
+          "width": 4252,
+          "height": 2082,
+          "dpi": 150,
+          "mm": {
+            "label": "Left sleeve",
+            "w": 720,
+            "h": 352.54898138220096
+          },
+          "viewId": 3,
+          "sha256": "2b2b92f583b4b78e36efa422cfbcad6fdfd52d02360efe57e3894951688bc6a0",
+          "bytes": 254790
+        },
+        "sleeve-right": {
+          "file": "production/sleeve-right.png",
+          "width": 4252,
+          "height": 2089,
+          "dpi": 150,
+          "mm": {
+            "label": "Right sleeve",
+            "w": 720,
+            "h": 353.7504858142246
+          },
+          "viewId": 4,
+          "sha256": "140786c44f2948693a1f2c9b9c0f2dce13d00d60072a1e692851b6d3b578b82a",
+          "bytes": 255800
+        },
+        "collar": {
+          "file": "production/collar.png",
+          "width": 4252,
+          "height": 896,
+          "dpi": 150,
+          "mm": {
+            "label": "Collar",
+            "w": 720,
+            "h": 151.75737432488575
+          },
+          "viewId": 5,
+          "sha256": "ead5c4f17b6444be25177eb7b2dc7a0647ab3e3b0646684b75b4dc78e62b626c",
+          "bytes": 109999
+        },
+        "pattern-tile": {
+          "file": "production/pattern-tile-4252.png",
+          "width": 4252,
+          "height": 4252,
+          "dpi": 150,
+          "sha256": "e4fca9f8028e271ef6878a143890306cfd685223547ecee69eba91cc7112e85a",
+          "bytes": 473929
+        }
+      },
+      "previews": [
+        "preview-1.png"
+      ],
+      "mockup": "mockup-blank.png"
+    },
+    "mug": {
+      "dir": "3-mug",
+      "handle": "daily-mood-club-mug",
+      "zoneArea": "wrap",
+      "stageBox": {
+        "x": 0.05,
+        "y": 0.33225897493790923,
+        "width": 0.9,
+        "height": 0.3854820501241815
+      },
+      "areas": {
+        "wrap": {
+          "file": "production/wrap.png",
+          "width": 4429,
+          "height": 1897,
+          "dpi": 500,
+          "mm": {
+            "w": 225,
+            "h": 96.37051253104538
+          },
+          "viewId": 1,
+          "sha256": "3cbb4a1da5e1c11a624c021b4a9e20ef1820b1df3822dcbeb9fc8dec99621819",
+          "bytes": 128891
+        }
+      },
+      "previews": [
+        "preview-1.png",
+        "preview-2.png"
+      ],
+      "mockup": "mockup-blank.png"
+    },
+    "tumbler": {
+      "dir": "4-tumbler",
+      "handle": "stay-hydrated-club-tumbler",
+      "zoneArea": "wrap",
+      "stageBox": {
+        "x": 0.05,
+        "y": 0.13114043267437522,
+        "width": 0.9,
+        "height": 0.8127191346512496
+      },
+      "areas": {
+        "wrap": {
+          "file": "production/wrap.png",
+          "width": 2734,
+          "height": 2469,
+          "dpi": 300,
+          "mm": {
+            "w": 231.5,
+            "h": 209.04942185751585
+          },
+          "viewId": 1,
+          "sha256": "e8a8b8c720830d92ce8d39a2e660d7b02a662d2b1b8ad1f21af7b405e9718bbf",
+          "bytes": 97820
+        }
+      },
+      "previews": [
+        "preview-1.png"
+      ],
+      "mockup": "mockup-blank.png"
+    },
+    "phone": {
+      "dir": "5-phone",
+      "handle": "pixel-playground-phone-case",
+      "zoneArea": "back",
+      "stageBox": {
+        "x": 0.288463089630251,
+        "y": 0.0625,
+        "width": 0.42307382073949795,
+        "height": 0.875
+      },
+      "areas": {
+        "back": {
+          "file": "production/back.png",
+          "width": 1475,
+          "height": 3051,
+          "dpi": 500,
+          "mm": {
+            "w": 74.93,
+            "h": 154.97
+          },
+          "viewId": 1,
+          "sha256": "36d09f0b4c5a89737891424f48c5df859711d61943a2ecf7312c8b71acebb624",
+          "bytes": 76646
+        }
+      },
+      "previews": [
+        "preview-1.png"
+      ],
+      "mockup": "mockup-blank.png"
+    },
+    "airpods": {
+      "dir": "6-airpods",
+      "handle": "tiny-sidekick-airpods-case",
+      "zoneArea": "front",
+      "stageBox": {
+        "x": 0.325,
+        "y": 0.39375,
+        "width": 0.35,
+        "height": 0.3539172840164152
+      },
+      "areas": {
+        "front": {
+          "file": "production/front.png",
+          "width": 689,
+          "height": 697,
+          "dpi": 500,
+          "mm": {
+            "w": 35,
+            "h": 35.39172840164152
+          },
+          "viewId": 1,
+          "sha256": "392a7195be7d467db553db0fbdd06451533fc38473f506dee7e1bd7b6089ce53",
+          "bytes": 14181
+        }
+      },
+      "previews": [
+        "preview-1.png"
+      ],
+      "mockup": "mockup-blank.png"
+    }
+  }
+}

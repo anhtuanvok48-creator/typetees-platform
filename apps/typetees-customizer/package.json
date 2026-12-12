@@ -28,7 +28,9 @@
     "db:dev": "node -e \"require('fs').mkdirSync('.data',{recursive:true})\" && pglite-server --db=.data/dev-postgres --port=5433 --max-connections=8",
     "db:import-sqlite": "esbuild scripts/sqlite-to-postgres.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/sqlite-to-postgres.mjs --log-level=warning && node node_modules/.cache/sqlite-to-postgres.mjs",
     "r2:verify": "esbuild scripts/r2-verify.ts --bundle --platform=node --format=cjs --packages=external --outfile=node_modules/.cache/r2-verify.cjs --log-level=warning && node node_modules/.cache/r2-verify.cjs",
-    "artwork:build": "esbuild scripts/product-launch/build-artwork.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/build-artwork.mjs --log-level=warning && node node_modules/.cache/build-artwork.mjs"
+    "artwork:build": "esbuild scripts/product-launch/build-artwork.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/build-artwork.mjs --log-level=warning && node node_modules/.cache/build-artwork.mjs",
+    "artwork:specs": "esbuild scripts/product-launch/write-specs.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/write-specs.mjs --log-level=warning && node node_modules/.cache/write-specs.mjs",
+    "launch:dev": "esbuild scripts/product-launch/setup-dev-products.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/setup-dev-products.mjs --log-level=warning && node node_modules/.cache/setup-dev-products.mjs"
   },
   "type": "module",
   "engines": {

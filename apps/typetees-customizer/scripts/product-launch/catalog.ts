@@ -131,7 +131,7 @@ export const PRODUCTS: LaunchProduct[] = [
     tags: ["tropical-after-hours", "hawaiian-shirt", "all-over-print", "personalized", "launch-2026"],
     descriptionHtml:
       "<p>A night-time take on the classic camp shirt: cobalt leaves, electric lime hibiscus and a moon over the palms, printed edge to edge. The chest badge carries your initials.</p>" +
-      "<ul><li>Lightweight polyester, all-over print</li><li>Camp collar, short sleeves, button front, no chest pocket</li><li>Add up to 3 initials to the chest badge</li><li>Machine wash cold, do not bleach</li><li>Made to order</li></ul>",
+      "<ul><li>Lightweight polyester, all-over print</li><li>Camp collar, short sleeves, button front, no chest pocket</li><li>Add up to 3 initials to the chest badge</li><li>Hand or machine wash below 113°F (45°C), do not bleach</li><li>Made to order</li></ul>",
     optionName: "Size",
     price: "49.00",
     supplier: {
@@ -141,7 +141,7 @@ export const PRODUCTS: LaunchProduct[] = [
       url: pd(2254),
       method: "Thermal transfer (sublimation), all-over print",
       origin: "China",
-      shipping: { method: "Standard shipping", cost: [9.38, 11.3], days: "10-20 business days" },
+      shipping: { method: "Standard shipping", cost: [9.38, 11.29], days: "10-20 business days" },
     },
     variants: [
       { options: ["XS"], sizeId: 90, colorId: 6, skuCode: "THT96J", cost: 10.77, weightG: 215 },
@@ -200,7 +200,7 @@ export const PRODUCTS: LaunchProduct[] = [
       url: pd(2891),
       method: "Thermal transfer (sublimation), full wrap",
       origin: "United States (Fremont, CA)",
-      shipping: { method: "Express Shipping", cost: [5.54, 11.1], days: "4-7 business days" },
+      shipping: { method: "Express Shipping", cost: [5.54, 9.49], days: "4-7 business days" },
     },
     variants: [
       { options: ["Black"], sizeId: 39, colorId: 5, skuCode: "JSI85I", cost: 7.6, weightG: 330 },
@@ -300,7 +300,7 @@ export const PRODUCTS: LaunchProduct[] = [
       url: pd(4239),
       method: "UV printing (spray UV)",
       origin: "China",
-      shipping: { method: "Standard shipping", cost: [5.59, 5.84], days: "10-20 business days" },
+      shipping: { method: "Standard shipping", cost: [5.61, 5.84], days: "10-20 business days" },
     },
     variants: [
       { options: ["iPhone 17"], sizeId: 1029, colorId: 5, skuCode: "4G3A78", cost: 3.0, weightG: 63 },
