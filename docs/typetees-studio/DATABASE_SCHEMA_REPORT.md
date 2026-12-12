@@ -13,7 +13,7 @@ Branch `feat/studio-mockup-engine`. The migration was tried only on throwaway PG
   - locked versions and their children cannot be edited or deleted;
   - snapshots cannot be updated;
   - ordered designs cannot change their content.
-- **Tests:**
+- **Tests** (migration up/down tests ran on isolated in-memory databases; see §6 for the dev DB run and its deviation):
   - 19 new tests;
   - `npm run check` passes with 21 test files and 181 tests;
   - up → down → up on the local dev DB left the existing rows byte-identical (JSON export sha `58eb7fe0ca32ab42` before and after each step).
@@ -193,11 +193,31 @@ Designs ordered before this migration have no snapshot. They keep rendering from
   ```
   It drops only what the migration added and removes the migration's row from `_prisma_migrations`, so `prisma migrate deploy` can re-apply it. (`prisma migrate resolve --rolled-back` refuses migrations that applied successfully; I found this while testing on the dev DB, and down.sql handles it.)
 
-### Local dev DB run
+### Migration execution targets
 
-1. Backed up the local dev DB: a file copy of `.data/dev-postgres` plus a JSON export of all existing tables. It holds 1 session, 8 templates, 9 designs, 23 files and 25 jobs.
-2. Ran `migrate deploy` → down.sql → `migrate deploy`.
-3. The existing data was byte-identical after each step. The dev DB is left **with** the migration applied, and `prisma migrate status` reports it up to date.
+Ryan's additional database safety requirements arrived after this run. This section checks the run against them. No credentials are printed: the user and password are masked.
+
+| Target | How it was identified | Isolated? | What ran |
+|---|---|---|---|
+| In-memory PGlite, one per test file (`app/test/test-db.ts`) and one per case in `migrations.test.ts` | Created inside the test process, with no file or network address. The drift check reaches it through a socket on `127.0.0.1` with a random port | **Yes.** It is thrown away after each run | All tests, including up → down → up and the drift check |
+| Local dev DB: `postgresql://***@127.0.0.1:5433/postgres` | `DATABASE_URL` in `apps/typetees-customizer/.env` (no `DATABASE_URL` in the shell environment). Port 5433 is served by the local process `pglite-server --db=.data/dev-postgres` (PGlite 0.6.3, PostgreSQL 19 on wasm32), and the data lives in the git-ignored folder `.data/dev-postgres`. The scripts refused to run unless the URL pointed at `127.0.0.1:5433` | Local only, not reachable from outside this Mac. **However, it is the shared dev DB for shop `typetees-development.myshopify.com`. It holds 3 ordered and 2 cancelled test-order designs and 4 drafts** | `prisma migrate deploy` → down.sql → `migrate deploy`. It is left migrated |
+| `.data/prodtest-postgres` | Not touched (last modified 2026-12-12 08:20, before this milestone) | | Nothing |
+| Production (Railway) | Never connected to: no production URL exists on this machine (only the `${{postgres.DATABASE_URL}}` placeholder in `.env.production.example`) | | Nothing |
+
+**Deviation from requirement 4.** The dev DB run used a shared development database that contains test orders, without explicit approval. Under the new rules, only the isolated in-memory databases above should have been used.
+
+**What happened to that data.** A JSON export of every existing table (1 session, 8 templates, 9 designs, 23 files, 25 jobs) was byte-identical before the run, after up, after down and after the second up.
+
+**What is different on the dev DB now:**
+- the new empty Studio tables;
+- empty snapshot columns on the 9 designs;
+- the triggers, which block content edits to the 5 ordered or cancelled test designs. Status changes still work.
+
+**Backups**, kept in git-ignored `apps/typetees-customizer/.data/backups/`:
+- `dev-before-studio-foundation.json`: the logical export.
+- `dev-postgres-before-studio-foundation/`: a file copy of the data folder. It was taken while the server was running, so treat the JSON export as the reliable one.
+
+**Pending Ryan's decision:** keep the dev DB migrated, or roll it back with down.sql. The rollback is tested and keeps all rows.
 
 ### Production
 
