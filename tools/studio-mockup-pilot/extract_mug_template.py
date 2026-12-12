@@ -321,6 +321,33 @@ def main(psd_path, out_dir):
     mug_fill = next((l for l in layers if l.kind == "solidcolorfill" and l.name == "Mug"), None)
     subject = list(mug_fill.mask.bbox) if mug_fill is not None and mug_fill.mask else list(box)
 
+    # Two-tone colour masks: the pack masks the inside, but not the handle.
+    # Handle = mug silhouette minus the printable body (UV-mapped area, grown
+    # a little to cover the cylinder edge) minus the inside.
+    from scipy.ndimage import binary_dilation, gaussian_filter
+
+    def fill_mask(name):
+        l = next((x for x in layers if x.kind == "solidcolorfill" and x.name == name), None)
+        if l is None or not l.mask:
+            return None
+        m = Image.new("L", size, l.mask.background_color)
+        m.paste(l.mask.topil(), (l.mask.left, l.mask.top))
+        return np.array(m).astype(np.float32) / 255
+
+    mug_m = fill_mask("Mug")
+    inside_m = fill_mask("Inside")
+    if inside_m is not None:
+        Image.fromarray((inside_m * 255).round().astype(np.uint8)).save(os.path.join(out_dir, "fill-inside.png"))
+    if mug_m is not None:
+        body = np.zeros((size[1], size[0]), bool)
+        body[box[1]:box[3], box[0]:box[2]] = ok
+        body = binary_dilation(body, iterations=6)
+        handle = mug_m * (1 - gaussian_filter(body.astype(np.float32), 1.5))
+        if inside_m is not None:
+            handle *= 1 - inside_m
+        handle = np.where(handle > 0.02, handle, 0)
+        Image.fromarray((handle * 255).round().astype(np.uint8)).save(os.path.join(out_dir, "fill-handle.png"))
+
     lut = None
     if curves is not None:
         lut = curves_lut(curves.data.data[0])
@@ -359,6 +386,50 @@ def main(psd_path, out_dir):
     }
     with open(os.path.join(out_dir, "template.json"), "w") as f:
         json.dump(meta, f, indent=2)
+
+    # View config in the app's mockup-engine format (app/studio/mockup/view.ts).
+    # The mm windows are the Daily Mood Club mug mapping (11 oz, 225 x 96.4 mm
+    # wrap, ~129 mm visible); see MUG_MOCKUP_PILOT.md §2.4 for the assumption.
+    view_key = os.path.splitext(os.path.basename(psd_path))[0].lower().replace("_", "-")
+    fills = []
+    if os.path.exists(os.path.join(out_dir, "fill-inside.png")):
+        fills.append({"key": "inside", "mask": "fill-inside.png", "defaultColour": "#ffffff"})
+    if os.path.exists(os.path.join(out_dir, "fill-handle.png")):
+        fills.append({"key": "handle", "mask": "fill-handle.png", "defaultColour": "#ffffff"})
+    view = {
+        "version": 1,
+        "key": view_key,
+        "label": view_key,
+        "kind": "angled",
+        "canvas": meta["canvas"],
+        "background": "background.png",
+        "highlights": "highlights.png",
+        "colourFills": fills,
+        "surfaces": [{
+            "key": "wrap",
+            "printAreaKey": "wrap",
+            "windowMm": {"x": 0, "y": 0, "w": 129, "h": 96.4},
+            "fit": "width",
+            "artboard": {"width": art_w, "height": art_h},
+            "uv": {"asset": "uv.bin", "box": meta["uvBox"]},
+            "mask": "design-mask.png",
+            "shading": {"asset": "shading.png", "clipToArtwork": True},
+        }],
+        "curvesLut": lut,
+        "subjectBox": [int(x) for x in subject],
+        "sides": [
+            {"key": "left-panel", "mirror": False},
+            {"key": "right-panel", "mirror": True, "windowMm": {"wrap": {"x": 96}}},
+        ],
+        "output": {"size": 2048, "format": "jpeg", "quality": 90},
+        "provenance": {
+            "source": "Mockups Design, Glossy White Ceramic Mug (MD1231), " + os.path.basename(psd_path),
+            "license": "https://mockups-design.com/license/",
+            "fit": {"model": meta["warp"]["model"], "alphaRms": round(grid_rms, 4)},
+        },
+    }
+    with open(os.path.join(out_dir, "view.json"), "w") as f:
+        json.dump(view, f, indent=2)
     print(json.dumps({k: meta[k] for k in ("source", "warp", "uvBox")}, indent=2))
 
 
