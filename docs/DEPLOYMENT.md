@@ -248,6 +248,9 @@ client is tested with a stub and its settings unit-tested), Railway's build and
 | 2026-12-12 02:24–02:33 | Temporary public TCP proxy on Postgres (approved by Ryan) to seed the dev-store test product; deleted afterwards |
 | 2026-12-12 03:03 | Fix deployed: order metafield re-synced on cancel/refund. Railway watch patterns removed (they made path-as-root uploads skip builds) |
 | 2026-12-12 03:58 | Fix deployed: request logs redact `token`, `sig`, `signature`, `hmac`, `id_token`, `session`, `code`, `state`, `access_token`, `logged_in_customer_id` (`server/safe-url.mjs`; the app now starts with `server/index.mjs` instead of `react-router-serve`). Log entries written before this keep their query strings until Railway's log retention removes them |
+| 2026-12-12 06:15 | Typetees Signature redesign (approved by Ryan): `main` → `ad325da`; `web` and `worker` redeployed by local upload, `/healthz` OK |
+| 2026-12-12 06:19 | `shopify app deploy --config production` released `typetees-customizer-3` (customizer block restyle; font files removed from the extension because Shopify rejects `.woff2` there) |
+| 2026-12-12 06:21 | Theme "Typetees Signature" (#190409769059) pushed to 5nam01-r0 unpublished, product template points at the production app block (`01a2666c-…`, proxy `/apps/typetees`); published 06:27. Horizon (#190380507235) kept unpublished for rollback: `shopify theme publish --store 5nam01-r0.myshopify.com --theme 190380507235` |
 
 Railway deploys from GitHub (`main`, root `apps/typetees-customizer`) once the
 Railway GitHub app can read the repository; until then deploy with
