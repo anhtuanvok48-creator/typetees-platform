@@ -5,6 +5,7 @@ import db from "./db.server";
 import { claimNext, completeJob, enqueue, failJob } from "./models/jobs.server";
 import { deleteOrphanUploads, deleteStaleDrafts } from "./models/files.server";
 import { renderDesignJob } from "./services/render-job.server";
+import { renderMockupJob } from "./models/studio-mockups.server";
 import { syncOrderMetafield } from "./services/order-metafield.server";
 import { log } from "./services/logger.server";
 
@@ -22,6 +23,10 @@ export const handlers: Record<string, Handler> = {
         if (design?.orderId) await syncOrderMetafield(shop, design.orderId);
       },
     });
+  },
+  // Typetees Studio presentation mockups (never print files).
+  async render_mockup(shop, payload) {
+    await renderMockupJob(shop, payload);
   },
   async sync_order_metafield(shop, payload) {
     const orderId = String(payload.orderId ?? "");
