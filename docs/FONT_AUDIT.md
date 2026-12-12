@@ -60,3 +60,9 @@ Checked all 144 precomposed Vietnamese vowels (a ă â e ê i o ô ơ u ư y, up
 ## 6. Integration
 
 See `packages/typetees-design-system/README.md`. `tokens/typography.json` is the single source; `npm run ds:sync` writes the fonts and tokens into the theme, the customizer block and the admin app; `npm run ds:check` (part of `npm run check`) fails if they drift.
+
+## 7. Display usage in the redesign (2026-12-12)
+
+- BM Daniel is used only for short uppercase headlines (hero, section titles, wordmark, stat numbers, sticker labels). Body, forms, prices, tables and long Vietnamese copy stay in Be Vietnam Pro.
+- Rendering check in Chrome at 375 and 1440 px: every Vietnamese capital renders from the font itself (no fallback glyphs). Capitals with a stacked mark (Ế, Ề, Ể, Ễ, Ệ, Ấ, Ầ, Ẩ, Ẫ, Ậ, Ố…) are drawn with a shorter base letter so the mark fits the line; this is the font's design, not a bug, but it makes words like "ĐỂ", "KẾ", "ẤN" look slightly smaller than their neighbours. Keep headlines short and review new Vietnamese headlines visually.
+- Only weight 700 is declared, so browsers never synthesise bold.
