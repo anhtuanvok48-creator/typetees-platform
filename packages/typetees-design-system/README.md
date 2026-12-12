@@ -62,7 +62,7 @@ scripts/sync.mjs                generator
 | Surface | Files | Scope |
 |---|---|---|
 | Shopify theme | `assets/tt-*.woff2`, `snippets/tt-tokens.liquid` (rendered by `css-variables`) | `:root`; theme color settings default to the brand palette |
-| Product Customizer block | `assets/tt-*.woff2`, `snippets/tt-tokens.liquid`, `assets/customizer.css` (= components + customizer layout) | `.tt-host` only, so the host theme is untouched |
+| Product Customizer block | `snippets/tt-tokens.liquid`, `assets/customizer.css` (= components + customizer layout) | `.tt-host` only, so the host theme is untouched. No font files: Shopify rejects `.woff2` in theme app extension assets, so the block uses the fonts the Typetees theme already loads and falls back to the system stack on other themes |
 | Admin app | `public/fonts/…`, `app/styles/typetees-tokens.css`, `app/styles/typetees-components.css` | `:root`. Polaris web components draw in their own shadow DOM and keep Shopify's admin look; our markup (headers, stats, tables, badges) uses the tokens. `app/styles/typetees-admin.css` is hand-written admin layout |
 
 `ds:sync` also removes retired outputs (`tt-typography.liquid`, `typography.css`, `typetees-typography.css`); `ds:check` fails if any output is stale or a retired file is back.
