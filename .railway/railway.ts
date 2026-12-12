@@ -22,7 +22,8 @@ export default defineRailway(() => {
     // Verify with `railway config plan` whether this is relative to the repo
     // root or to rootDirectory; Railway's docs don't say.
     dockerfilePath: "Dockerfile",
-    watchPatterns: [`${APP}/**`],
+    // No watchPatterns: `railway up --path-as-root` uploads have paths relative to
+    // the app folder, so an `apps/...` pattern made Railway skip those builds.
   };
 
   // Shared by web and worker. Secrets: preserve() = value set in Railway, not here.
