@@ -7,11 +7,11 @@ Shared design foundations for every Typetees surface. Today it holds typography;
 | Role | Font | Default weight | Token |
 |---|---|---|---|
 | UI (body, forms, buttons, admin) | Be Vietnam Pro | 400 | `--tt-font-ui`, `--tt-font-weight-ui` |
-| Display (headings, wordmark) | Be Vietnam Pro ExtraBold (temporary, see below) | 800 | `--tt-font-display`, `--tt-font-weight-display` |
+| Display (headings, wordmark) | BM Daniel Bold, falling back to Be Vietnam Pro | 700 | `--tt-font-display`, `--tt-font-weight-display` |
 
 Also: `--tt-font-weight-{regular,medium,semibold,bold,extrabold}` and `--tt-line-height-{tight,snug,normal}`.
 
-BM Daniel is **not** included: the supplied archive has no license and the face is Baemin Vietnam's proprietary brand typeface. See `docs/FONT_AUDIT.md`. If a commercial license is obtained, add its WOFF2 files under `fonts/bm-daniel/`, add a `bm-daniel` entry to `tokens/typography.json`, point `roles.display.font` at it, and run `npm run ds:sync`.
+BM Daniel ships without a license file; it is used on Ryan's decision (see `docs/FONT_AUDIT.md`). It has only one weight (Bold 700): never ask for display text at other weights, or browsers will fake bold. To switch display back to Be Vietnam Pro, set `roles.display.font` to `be-vietnam-pro` (weight 800) and run `npm run ds:sync`.
 
 ## Layout
 
@@ -38,5 +38,7 @@ npm run ds:check   # fail if any output is stale (runs first in npm run check)
 ```
 
 ## Licenses
+
+BM Daniel: © 2019 Rice and Kia Tasbihgou, all rights reserved; no license file supplied.
 
 Be Vietnam Pro: SIL Open Font License 1.1, Copyright 2021 The Be Vietnam Pro Project Authors. The license text ships beside the fonts in `fonts/be-vietnam-pro/OFL.txt`.

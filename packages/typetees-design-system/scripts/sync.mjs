@@ -32,6 +32,11 @@ for (const [key, font] of Object.entries(tokens.fonts)) {
   for (const weight of font.weights) {
     // Order matters: with overlapping unicode-ranges the last matching face wins,
     // so the narrow Vietnamese subset is declared after the broader ones.
+    // A font with the single subset "all" ships one unsplit file per weight.
+    if ("all" in font.subsets) {
+      faces.push({ key, family: font.family, weight, subset: "all", range: null, file: `${key}-${weight}-normal.woff2` });
+      continue;
+    }
     for (const subset of ["latin", "latin-ext", "vietnamese"]) {
       const range = font.subsets[subset];
       if (!range) continue;
@@ -61,7 +66,7 @@ function fontFaces(url) {
   return faces
     .map(
       (f) =>
-        `@font-face {\n  font-family: "${f.family}";\n  font-style: normal;\n  font-weight: ${f.weight};\n  font-display: swap;\n  src: url(${url(f)}) format("woff2");\n  unicode-range: ${f.range};\n}`,
+        `@font-face {\n  font-family: "${f.family}";\n  font-style: normal;\n  font-weight: ${f.weight};\n  font-display: swap;\n  src: url(${url(f)}) format("woff2");${f.range ? `\n  unicode-range: ${f.range};` : ""}\n}`,
     )
     .join("\n");
 }

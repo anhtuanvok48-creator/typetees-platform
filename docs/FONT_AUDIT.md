@@ -30,14 +30,16 @@ Font metadata (name table):
 - Version 2.000. No license description (name ID 13) and no license URL (name ID 14).
 - OS/2 `fsType` = 0 (installable embedding). This is a technical flag only and does not grant any license.
 
-## 3. License findings: BM Daniel is ON HOLD
+## 3. License findings
+
+> **Decision 2026-12-12:** after reading these findings, Ryan decided to use BM Daniel anyway (Baemin has exited Vietnam and its local entity has been dissolved; Ryan worked at Baemin). BM Daniel is now the display font. The copyright notice in the font still names Rice and Kia Tasbihgou, so the legal risk below remains; to drop the font, point `roles.display.font` back to `be-vietnam-pro` and run `npm run ds:sync`.
 
 - BM Daniel is the custom brand typeface commissioned by Baemin (Woowa Brothers Vietnam) from Rice Creative in Ho Chi Minh City, used in the Baemin app, ads and rider uniforms. It won Monotype's Type Champions award (2020) and Red Dot Best of the Best (2021).
 - The font says "All rights reserved". The archive has no license, and the copy came from a third-party sharing site (dafont.vn), not from the rights holder.
 - No public source we found grants personal or commercial use. Other Woowa Brothers Korean fonts (BM Jua, BM Hanna, etc.) are openly licensed, but that does not extend to BM Daniel, which is a separate commissioned work.
 - Extra risk beyond copyright: it is a distinctive brand asset of another company, so using it for Typetees display type could create brand confusion with Baemin.
 
-**Conclusion:** commercial use is not permitted on the evidence available. BM Daniel is not used anywhere in the theme, the customizer or the app. To use it, Typetees needs written permission or a commercial license from the rights holder (Rice / Woowa Brothers Vietnam). Until then the display role uses Be Vietnam Pro ExtraBold (800).
+**Original conclusion (before Ryan's decision):** no public source grants commercial use; written permission from the rights holder (Rice / Woowa Brothers Vietnam) would remove the risk.
 
 Sources: [AGI: BM Daniel – typeface for Baemin Vietnam](https://a-g-i.org/design/bm-daniel-typeface-for-baemin-vietnam), [Red Dot: BM Daniel](https://www.red-dot.org/project/bm-daniel-55074), [Vietcetera](https://vietcetera.com/en/dancing-typeface-wins-top-international-prize-for-baemin-food-delivery-app), [Viet Nam News](https://vietnamnews.vn/economy/1084313/baemin-font-wins-international-design-award.html).
 
@@ -52,7 +54,7 @@ Checked all 144 precomposed Vietnamese vowels (a ă â e ê i o ô ơ u ư y, up
 
 ## 5. Web suitability
 
-- **BM Daniel:** technically usable (complete Vietnamese, GPOS, fsType 0), but only as TTF and would need WOFF2 conversion. Blocked by the license, so not converted.
+- **BM Daniel:** complete Vietnamese, GPOS, fsType 0. Converted losslessly to WOFF2 (`packages/typetees-design-system/fonts/bm-daniel/bm-daniel-700-normal.woff2`, 10.9 KB, no subsetting, no glyph changes). The original TTF and ZIP are untouched in `assets/fonts/`.
 - **Be Vietnam Pro:** SIL Open Font License 1.1, so self-hosting and bundling in the theme and app are allowed. Vendored as WOFF2 from `@fontsource/be-vietnam-pro` 5.3.1, normal style, weights 400/500/600/700/800, split into latin, latin-ext and vietnamese subsets with `unicode-range`, so a browser only downloads what a page uses. Total 15 files, about 250 KB, roughly 33 KB (latin + vietnamese) for a Vietnamese page in one weight.
 
 ## 6. Integration

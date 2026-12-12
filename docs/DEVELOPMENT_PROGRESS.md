@@ -87,6 +87,7 @@ Railway (web + worker + Postgres), Cloudflare R2 and a Shopify custom app. All c
 
 ## Changelog
 
+- 2026-12-12: BM Daniel Bold (WOFF2) is now the display font on Ryan's decision; Be Vietnam Pro stays the UI font and the display fallback.
 - 2026-12-12: Typography foundation on `feat/design-system-typography`: font audit of `assets/fonts/BAEMIN FONT.zip` (BM Daniel on hold, no license; see FONT_AUDIT.md), new `packages/typetees-design-system` with Be Vietnam Pro (OFL) self-hosted and synced into the theme, customizer block and admin app; `npm run ds:check` added to `npm run check`.
 - 2026-12-11: Production infrastructure prepared: PostgreSQL migration, Railway config, R2 storage, production Shopify app config, health check, deployment and recovery docs. Live dev order #1003 verified on Postgres.
 - 2026-12-11: Production readiness audit. Fixes listed above; added PRODUCTION_READINESS_AUDIT.md.
