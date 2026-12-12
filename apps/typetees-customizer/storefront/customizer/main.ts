@@ -133,7 +133,7 @@ export class Customizer {
     this.config = opts.config;
     this.api = createApi(opts.proxyBase);
     this.variantId = opts.variantId;
-    this.areaId = this.config.areas[0]?.id ?? "";
+    this.areaId = this.stageAreas[0]?.id ?? "";
     this.form = (this.root.closest("form") as HTMLFormElement | null) ?? this.findProductForm();
   }
 
@@ -155,6 +155,14 @@ export class Customizer {
     };
     const section = this.root.closest("section, .shopify-section");
     return (section && pick(section)) ?? pick(document);
+  }
+
+  /** Areas the shopper can switch between. Locked templates show only areas that hold a zone. */
+  private get stageAreas(): PrintArea[] {
+    const zones = this.config.zones ?? [];
+    if (!zones.length) return this.config.areas;
+    const withZones = this.config.areas.filter((a) => zones.some((z) => z.areaId === a.id));
+    return withZones.length ? withZones : this.config.areas;
   }
 
   private get area(): PrintArea {
@@ -223,7 +231,7 @@ export class Customizer {
     // Left (or top on narrow screens): print area tabs and the live product preview.
     const stageCol = el("div", { class: "tt-col tt-col--stage" });
     this.tabs = el("div", { class: "tt-tabs tt-area-tabs", role: "tablist", "aria-label": this.t("areas", "Print areas") });
-    if (this.config.areas.length > 1) stageCol.appendChild(this.tabs);
+    if (this.stageAreas.length > 1) stageCol.appendChild(this.tabs);
 
     this.stage = el("div", { class: "tt-stage" });
     this.mockup = el("img", { class: "tt-stage__photo", alt: "", draggable: "false" });
@@ -406,7 +414,7 @@ export class Customizer {
 
   private renderTabs() {
     this.tabs.innerHTML = "";
-    for (const area of this.config.areas) {
+    for (const area of this.stageAreas) {
       const count = this.layers(area.id).length;
       const b = el("button", { type: "button", role: "tab", class: "tt-tab", "aria-selected": String(area.id === this.areaId) }, area.label);
       if (count) b.appendChild(el("span", { class: "tt-tab__count tt-count", "aria-label": `${count} layers` }, String(count)));

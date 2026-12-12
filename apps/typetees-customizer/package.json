@@ -27,7 +27,8 @@
     "worker": "node build/worker/index.js",
     "db:dev": "node -e \"require('fs').mkdirSync('.data',{recursive:true})\" && pglite-server --db=.data/dev-postgres --port=5433 --max-connections=8",
     "db:import-sqlite": "esbuild scripts/sqlite-to-postgres.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/sqlite-to-postgres.mjs --log-level=warning && node node_modules/.cache/sqlite-to-postgres.mjs",
-    "r2:verify": "esbuild scripts/r2-verify.ts --bundle --platform=node --format=cjs --packages=external --outfile=node_modules/.cache/r2-verify.cjs --log-level=warning && node node_modules/.cache/r2-verify.cjs"
+    "r2:verify": "esbuild scripts/r2-verify.ts --bundle --platform=node --format=cjs --packages=external --outfile=node_modules/.cache/r2-verify.cjs --log-level=warning && node node_modules/.cache/r2-verify.cjs",
+    "artwork:build": "esbuild scripts/product-launch/build-artwork.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/build-artwork.mjs --log-level=warning && node node_modules/.cache/build-artwork.mjs"
   },
   "type": "module",
   "engines": {

@@ -53,7 +53,7 @@ export const ZONE_LIMITS = {
  * space and a little punctuation: no emoji or symbols that would fall back to
  * a different font in print.
  */
-export const ZONE_TEXT = /^[A-Za-z0-9 .,'!?&#+\-]*$/;
+export const ZONE_TEXT = /^[A-Za-z0-9 .,'!?&#+-]*$/;
 
 const ZONE_ID = /^[a-z0-9][a-z0-9-]{0,23}$/;
 const HEX = /^#[0-9A-F]{6}$/;
