@@ -217,7 +217,13 @@ Ryan's additional database safety requirements arrived after this run. This sect
 - `dev-before-studio-foundation.json`: the logical export.
 - `dev-postgres-before-studio-foundation/`: a file copy of the data folder. It was taken while the server was running, so treat the JSON export as the reliable one.
 
-**Pending Ryan's decision:** keep the dev DB migrated, or roll it back with down.sql. The rollback is tested and keeps all rows.
+**Decision (Ryan, 2026-12-12 16:03 UTC): keep the dev DB migrated.** Before deciding, the rollback pre-checks were run:
+- The target was verified.
+- down.sql only removes what Milestone 2 added.
+- All Studio tables were empty, and all new columns were NULL.
+- The backup matched apart from 2 new `cleanup_uploads` jobs.
+
+The rollback was stopped because Ryan's running `shopify app dev` held connections to the DB and needs the new columns. A fresh backup was taken at `.data/backups/dev-before-rollback-20261212.json`.
 
 ### Production
 
