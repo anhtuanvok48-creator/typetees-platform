@@ -1,0 +1,8 @@
+# Mockup source files stay local. The Mockups Design and MockupNest licenses
+# forbid redistributing the PSD/TIF files, and a pushed repo counts as
+# redistribution. Only README/LICENSE notes in this folder are tracked.
+*
+!.gitignore
+!README.md
+!*/
+!**/LICENSE-SOURCE.md
