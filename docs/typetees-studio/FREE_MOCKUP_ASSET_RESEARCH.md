@@ -154,7 +154,7 @@ All under `brand/mockup-assets/`. ZIPs are kept unopened as the original source 
 | ceramic-mug/mockups-design-glossy-white-ceramic-mug/MD1231_Clean_Mug_Mockup.zip | 229,974,087 | https://mockups-design.com/glossy-white-ceramic-mug-mockup/ |
 | insulated-tumbler/mockups-design-free-tumbler/MD585_Free_Tumbler_Mockup.zip | 84,548,546 | https://mockups-design.com/free-tumbler-mockup/ |
 | skateboard-stickers/mockups-design-square-sticker-collection/MD860_Square_Sticker_Mockup.zip | 63,013,069 | https://mockups-design.com/sticker-mockups-collection-square/ |
-| skateboard-stickers/mockups-design-free-skateboard/MD339_Free_Skateboard_Mockup.zip | 114,512,481 | https://mockups-design.com/free-skateboard-mockup/ |
+| skateboard-deck/mockups-design-free-skateboard/MD339_Free_Skateboard_Mockup.zip | 114,512,481 | https://mockups-design.com/free-skateboard-mockup/ |
 
 Not downloaded: MockupNest shirt (manual download needed, section 4.3), anything behind a sign-in, anything with unclear rights.
 
