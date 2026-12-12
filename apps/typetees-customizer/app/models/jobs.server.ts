@@ -5,7 +5,7 @@
 import type { Job } from "@prisma/client";
 import db from "../db.server";
 
-export type JobType = "render_design" | "cleanup_uploads";
+export type JobType = "render_design" | "cleanup_uploads" | "sync_order_metafield";
 
 export const LOCK_TIMEOUT_MS = 10 * 60 * 1000;
 

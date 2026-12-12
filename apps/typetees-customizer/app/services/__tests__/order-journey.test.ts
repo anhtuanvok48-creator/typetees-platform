@@ -159,7 +159,12 @@ describe("customer journey: design → order → print files", () => {
     await orderCreated(routeArgs(webhookRequest()));
     h.webhook.mockResolvedValue({ shop: SHOP, topic: "ORDERS_CANCELLED", payload: orderPayload(saved.designId) });
     await orderCancelled(routeArgs(webhookRequest()));
-    expect((await h.client.design.findUniqueOrThrow({ where: { id: saved.designId } })).status).toBe("cancelled");
+    const design = await h.client.design.findUniqueOrThrow({ where: { id: saved.designId } });
+    expect(design.status).toBe("cancelled");
+    // The order metafield is re-synced so the order page shows the new status.
+    const sync = await h.client.job.findUnique({ where: { dedupeKey: `metafield:${design.orderId}` } });
+    expect(sync?.type).toBe("sync_order_metafield");
+    expect(JSON.parse(sync!.payload)).toEqual({ orderId: design.orderId });
   });
 
   it("shop/redact deletes rows and stored bytes", async () => {

@@ -23,6 +23,10 @@ export const handlers: Record<string, Handler> = {
       },
     });
   },
+  async sync_order_metafield(shop, payload) {
+    const orderId = String(payload.orderId ?? "");
+    if (orderId) await syncOrderMetafield(shop, orderId);
+  },
   async cleanup_uploads() {
     const removed = await deleteOrphanUploads(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
     if (removed) log.info("cleanup.orphan_uploads", { removed });

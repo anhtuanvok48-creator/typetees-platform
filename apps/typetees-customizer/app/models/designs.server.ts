@@ -5,6 +5,7 @@ import type { DesignDocument, TemplateConfig } from "../customizer/schema";
 import { summarizeDesign, uploadIdsOf } from "../customizer/schema";
 import { newAccessToken } from "../services/signing.server";
 import { attachUploads } from "./files.server";
+import { enqueue } from "./jobs.server";
 
 export type DesignStatus = "draft" | "ordered" | "printed" | "cancelled";
 
@@ -177,6 +178,13 @@ export async function linkDesignToOrder(input: {
 
 export async function setDesignStatus(shop: string, id: string, status: DesignStatus) {
   const { count } = await db.design.updateMany({ where: { shop, id }, data: { status } });
+  if (count > 0) {
+    // Keep the status shown on the Shopify order ($app:print_files) in step.
+    const design = await db.design.findFirst({ where: { shop, id }, select: { orderId: true } });
+    if (design?.orderId) {
+      await enqueue("sync_order_metafield", shop, { orderId: design.orderId }, { dedupeKey: `metafield:${design.orderId}` });
+    }
+  }
   return count > 0;
 }
 
