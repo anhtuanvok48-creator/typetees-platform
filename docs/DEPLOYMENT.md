@@ -244,6 +244,11 @@ client is tested with a stub and its settings unit-tested), Railway's build and
 | 2026-12-11 18:25 | Domain verified, certificate issued; `https://app.typetees.com/healthz` → `{"ok":true,"database":"ok","storage":"s3"}` |
 | 2026-12-11 18:30 | `shopify app deploy --config production` released version 1.0.0 (URLs, webhooks, app proxy, theme app extension) |
 
+| 2026-12-12 02:10 | Removed the stale prodtest dev preview from the dev store (`shopify app dev clean --config prodtest`); production app proxy on the dev store is now `/apps/typetees-2` |
+| 2026-12-12 02:24–02:33 | Temporary public TCP proxy on Postgres (approved by Ryan) to seed the dev-store test product; deleted afterwards |
+| 2026-12-12 03:03 | Fix deployed: order metafield re-synced on cancel/refund. Railway watch patterns removed (they made path-as-root uploads skip builds) |
+| 2026-12-12 03:58 | Fix deployed: request logs redact `token`, `sig`, `signature`, `hmac`, `id_token`, `session`, `code`, `state`, `access_token`, `logged_in_customer_id` (`server/safe-url.mjs`; the app now starts with `server/index.mjs` instead of `react-router-serve`). Log entries written before this keep their query strings until Railway's log retention removes them |
+
 Railway deploys from GitHub (`main`, root `apps/typetees-customizer`) once the
 Railway GitHub app can read the repository; until then deploy with
 `railway up apps/typetees-customizer --path-as-root --service web` (and `worker`).
