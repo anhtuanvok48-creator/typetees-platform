@@ -4,6 +4,7 @@
  *
  *   npm run studio:mockups -- --product mug --templates <dir> --out <dir> \
  *     [--colours white,black,navy] [--sample "mood=POWERED BY COFFEE;name=MAYA"]
+ *     [--save-masters <dir>]   (writes the personalized masters there; never into docs/)
  *
  * <dir> holds one folder per view, each with view.json and its assets.
  * Masters are read from docs/product-launch/design/<n>-<key>/production and
@@ -84,6 +85,11 @@ async function main() {
   if (sampleArg) {
     const sample = Object.fromEntries(sampleArg.split(";").map((kv) => kv.split("=").map((s) => s.trim()) as [string, string]));
     masters = await personalize(productKey, masters, sample);
+    const saveTo = arg("save-masters", "");
+    if (saveTo) {
+      mkdirSync(saveTo, { recursive: true });
+      for (const [id, b] of Object.entries(masters)) writeFileSync(path.join(saveTo, `${id}-sample.png`), b);
+    }
   }
 
   mkdirSync(outDir, { recursive: true });
