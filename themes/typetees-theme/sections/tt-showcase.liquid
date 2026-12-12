@@ -23,7 +23,7 @@
       <h2 id="tt-sc-type" class="tt-sc__label">{{ 'showcase.typography' | t }}</h2>
       <p class="tt-sc__display-xl">{{ section.settings.display_sample | escape }}</p>
       <p class="h2">{{ section.settings.display_sample_2 | escape }}</p>
-      <p class="h3">ă â đ ê ô ơ ư · á à ả ã ạ · ế ề ể ễ ệ · ố ồ ổ ỗ ộ</p>
+      <p class="h3">ABCDEFGHIJKLM · nopqrstuvwxyz · 0123456789 · &amp; ? ! $</p>
       <div class="rte tt-sc__body">{{ section.settings.body_sample }}</div>
     </section>
 
@@ -44,7 +44,7 @@
       <div class="form-grid form-grid--2">
         <div class="field">
           <label for="tt-sc-name">{{ 'showcase.name' | t }}</label>
-          <input id="tt-sc-name" class="field__input" type="text" placeholder="Nguyễn Văn An">
+          <input id="tt-sc-name" class="field__input" type="text" placeholder="Alex Morgan">
         </div>
         <div class="field">
           <label for="tt-sc-size">{{ 'showcase.size' | t }}</label>
@@ -234,9 +234,9 @@
   "class": "section-tt-showcase",
   "settings": [
     { "type": "text", "id": "heading", "label": "Heading", "default": "Typography & color" },
-    { "type": "text", "id": "display_sample", "label": "Display sample", "default": "Mặc chữ của bạn" },
-    { "type": "text", "id": "display_sample_2", "label": "Second display sample", "default": "Áo thun in theo đơn" },
-    { "type": "richtext", "id": "body_sample", "label": "Body sample", "default": "<p>Tải ảnh của bạn lên, thêm chữ, kéo để căn chỉnh rồi lưu thiết kế. Mỗi đơn hàng được in riêng với file in chất lượng cao.</p>" },
+    { "type": "text", "id": "display_sample", "label": "Display sample", "default": "Wear your words" },
+    { "type": "text", "id": "display_sample_2", "label": "Second display sample", "default": "Printed to order" },
+    { "type": "richtext", "id": "body_sample", "label": "Body sample", "default": "<p>Upload your image, add text, drag it into place and save your design. Every order is printed on its own from a high-resolution print file.</p>" },
     { "type": "collection", "id": "collection", "label": "Sample products from" }
   ],
   "presets": [{ "name": "Design showcase" }]

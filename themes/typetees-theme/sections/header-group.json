@@ -8,14 +8,14 @@
         "a1": {
           "type": "announcement",
           "settings": {
-            "text": "Tự thiết kế áo của riêng bạn",
+            "text": "Design your own tee",
             "link": "shopify://collections/all"
           }
         },
         "a2": {
           "type": "announcement",
           "settings": {
-            "text": "Mỗi chiếc được in theo đơn",
+            "text": "Every piece printed to order",
             "link": ""
           }
         }
@@ -32,7 +32,7 @@
         "logo_width": 140,
         "menu": "main-menu",
         "sticky": true,
-        "mega_heading": "Tự thiết kế áo",
+        "mega_heading": "Design your own",
         "mega_link": ""
       }
     }

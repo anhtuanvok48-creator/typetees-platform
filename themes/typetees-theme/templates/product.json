@@ -28,9 +28,9 @@
         "features": {
           "type": "features",
           "settings": {
-            "feature_1": "In sau khi bạn đặt hàng",
-            "feature_2": "Xem trước thiết kế trước khi mua",
-            "feature_3": "File in 300 DPI"
+            "feature_1": "Printed after you order",
+            "feature_2": "Preview your design before you buy",
+            "feature_3": "300 DPI print files"
           }
         },
         "description": {
@@ -40,8 +40,8 @@
         "care": {
           "type": "collapsible_tab",
           "settings": {
-            "heading": "Bảo quản",
-            "content": "<p>Giặt nước lạnh, lộn trái áo. Không ủi trực tiếp lên hình in.</p>"
+            "heading": "Care",
+            "content": "<p>Machine wash cold, inside out. Do not iron directly on the print.</p>"
           }
         },
         "share": {
@@ -55,7 +55,7 @@
         "shipping": {
           "type": "shipping",
           "settings": {
-            "heading": "Giao hàng",
+            "heading": "Shipping",
             "text": ""
           }
         }
@@ -77,7 +77,7 @@
     "recommendations": {
       "type": "product-recommendations",
       "settings": {
-        "heading": "Có thể bạn sẽ thích",
+        "heading": "You may also like",
         "limit": 4,
         "intent": "related"
       }

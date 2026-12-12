@@ -8,9 +8,9 @@ Open `showcase/index.html` (serve the package folder, e.g. `python3 -m http.serv
 
 | Color | Hex | Token | Share | Use |
 |---|---|---|---|---|
-| Cobalt | `#2457E6` | `--tt-color-cobalt` | ~20% | primary buttons, hero panels, links, focus |
+| Cobalt | `#2457E6` | `--tt-color-cobalt` | ~12% | primary buttons, hero panels, links, focus |
 | White | `#FFFFFF` | `--tt-color-white` | ~65% | page background, cards |
-| Near Black | `#111318` | `--tt-color-ink` | ~12% | text, borders, pop shadows, dark sections |
+| Near Black | `#111318` | `--tt-color-ink` | ~20% | text, borders, pop shadows, dark sections |
 | Electric Lime | `#C8F169` | `--tt-color-lime` | ~3% | highlights, badges, selected states. Always with ink text, never as text on white |
 
 Supporting tokens: `cobalt-hover #1C46C2`, `cobalt-press #16389C`, `cobalt-soft #EAF0FD`, `cobalt-line #BFD0F8`, `ink-soft #4A4E59`, `ink-faint #6B707C`, `line #E3E5EA`, `line-strong #C9CCD3`, `surface #F5F6F8`, `lime-soft`, `lime-ink`, and status pairs `error`/`success`/`warning`/`info` with `-soft` backgrounds. No orange anywhere.

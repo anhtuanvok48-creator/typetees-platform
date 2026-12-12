@@ -5,17 +5,17 @@
       "settings": {
         "image_mode": "product",
         "height": "large",
-        "eyebrow": "Typetees · Tự thiết kế",
-        "heading": "Mặc chữ",
-        "heading_highlight": "của bạn",
-        "text": "<p>Thêm chữ, tải ảnh lên, xem ngay trên áo rồi đặt hàng. Mỗi chiếc được in riêng cho bạn.</p>",
-        "button_label": "Bắt đầu thiết kế",
+        "eyebrow": "Typetees · Custom tees",
+        "heading": "Wear",
+        "heading_highlight": "your words",
+        "text": "<p>Add your text, upload an image, see it on the tee, then order. Every piece is printed just for you.</p>",
+        "button_label": "Start designing",
         "button_link": "shopify://collections/all",
-        "button_2_label": "Xem bộ sưu tập",
+        "button_2_label": "Shop the collection",
         "button_2_link": "",
-        "tee_text": "Chữ của tôi",
-        "sticker_1": "Tự thiết kế",
-        "sticker_2": "In theo đơn"
+        "tee_text": "Your words",
+        "sticker_1": "Design it",
+        "sticker_2": "Printed to order"
       }
     },
     "marquee": {
@@ -24,25 +24,25 @@
         "m1": {
           "type": "item",
           "settings": {
-            "text": "Chữ của bạn"
+            "text": "Your words"
           }
         },
         "m2": {
           "type": "item",
           "settings": {
-            "text": "Ảnh của bạn"
+            "text": "Your photo"
           }
         },
         "m3": {
           "type": "item",
           "settings": {
-            "text": "Phong cách của bạn"
+            "text": "Your style"
           }
         },
         "m4": {
           "type": "item",
           "settings": {
-            "text": "In riêng từng chiếc"
+            "text": "Printed one by one"
           }
         }
       },
@@ -61,7 +61,7 @@
     "categories": {
       "type": "collection-list",
       "settings": {
-        "heading": "Chọn kiểu áo",
+        "heading": "Pick your style",
         "columns": 4,
         "tint": false
       }
@@ -73,24 +73,24 @@
           "type": "column",
           "settings": {
             "icon": "shirt",
-            "title": "Chọn áo",
-            "text": "<p>Chọn kiểu, màu và size bạn thích.</p>"
+            "title": "Pick a tee",
+            "text": "<p>Choose the style, color and size you like.</p>"
           }
         },
         "step_2": {
           "type": "column",
           "settings": {
             "icon": "brush",
-            "title": "Thêm dấu ấn",
-            "text": "<p>Gõ chữ, chọn phông, tải logo hoặc ảnh lên rồi kéo vào đúng chỗ.</p>"
+            "title": "Make it yours",
+            "text": "<p>Type your text, pick a font, upload a logo or photo and drag it into place.</p>"
           }
         },
         "step_3": {
           "type": "column",
           "settings": {
             "icon": "truck",
-            "title": "Nhận áo",
-            "text": "<p>Chúng tôi in đúng thiết kế bạn đã lưu và giao tới bạn.</p>"
+            "title": "Get your tee",
+            "text": "<p>We print exactly the design you saved and ship it to you.</p>"
           }
         }
       },
@@ -100,21 +100,21 @@
         "step_3"
       ],
       "settings": {
-        "eyebrow": "Cách hoạt động",
-        "heading": "Ba bước là xong",
+        "eyebrow": "How it works",
+        "heading": "Three steps, done",
         "text": "",
         "columns": 3,
         "numbered": true,
         "background": "primary",
-        "button_label": "Thử ngay",
+        "button_label": "Try it now",
         "button_link": "shopify://collections/all"
       }
     },
     "featured": {
       "type": "featured-collection",
       "settings": {
-        "eyebrow": "Sẵn sàng tùy biến",
-        "heading": "Áo để bạn ghi dấu",
+        "eyebrow": "Ready to customize",
+        "heading": "Tees for your mark",
         "collection": "",
         "limit": 8,
         "columns": 4,
@@ -129,19 +129,19 @@
         "point_1": {
           "type": "point",
           "settings": {
-            "text": "Xem trước trực tiếp trên sản phẩm"
+            "text": "Live preview on the product"
           }
         },
         "point_2": {
           "type": "point",
           "settings": {
-            "text": "Mặt trước và mặt sau"
+            "text": "Front and back"
           }
         },
         "point_3": {
           "type": "point",
           "settings": {
-            "text": "Lưu thiết kế, quay lại sửa tiếp"
+            "text": "Save your design and come back to it"
           }
         }
       },
@@ -152,10 +152,10 @@
       ],
       "settings": {
         "image_right": true,
-        "eyebrow": "Trình thiết kế",
-        "heading": "Thấy trên áo trước khi mua",
-        "text": "<p>Chọn phông và màu, kéo chữ hoặc logo vào vị trí, xem cả mặt trước lẫn mặt sau. Bản in làm từ đúng thiết kế bạn lưu.</p>",
-        "button_label": "Mở trình thiết kế",
+        "eyebrow": "The designer",
+        "heading": "See it before you buy",
+        "text": "<p>Pick fonts and colors, drag text or a logo into place, and check both front and back. We print from the exact design you save.</p>",
+        "button_label": "Open the designer",
         "button_link": "shopify://collections/all",
         "tint": true
       }
@@ -166,14 +166,14 @@
         "h": {
           "type": "heading",
           "settings": {
-            "heading": "Mỗi chiếc áo là một câu chuyện",
+            "heading": "Every tee tells a story",
             "size": "h1"
           }
         },
         "t": {
           "type": "text",
           "settings": {
-            "text": "<p>Typetees dành cho những người muốn nói điều của riêng mình: một câu đùa, một cái tên, một kỷ niệm. Bạn viết, chúng tôi in.</p>"
+            "text": "<p>Typetees is for people who want to say something of their own: an inside joke, a name, a memory. You write it, we print it.</p>"
           }
         }
       },
@@ -193,32 +193,32 @@
           "type": "column",
           "settings": {
             "icon": "sparkles",
-            "title": "In theo từng đơn",
-            "text": "<p>Không in sẵn hàng loạt. Áo được in sau khi bạn đặt.</p>"
+            "title": "Printed to order",
+            "text": "<p>No bulk pre-printing. Your tee is printed after you order.</p>"
           }
         },
         "promise_2": {
           "type": "column",
           "settings": {
             "icon": "brush",
-            "title": "Xem trước trực tiếp",
-            "text": "<p>Thấy thiết kế trên áo ngay khi chỉnh.</p>"
+            "title": "Live preview",
+            "text": "<p>See your design on the tee as you edit.</p>"
           }
         },
         "promise_3": {
           "type": "column",
           "settings": {
             "icon": "check",
-            "title": "File in 300 DPI",
-            "text": "<p>File in được tạo tự động từ thiết kế của bạn.</p>"
+            "title": "300 DPI print files",
+            "text": "<p>Print files are generated automatically from your design.</p>"
           }
         },
         "promise_4": {
           "type": "column",
           "settings": {
             "icon": "shield",
-            "title": "Thanh toán qua Shopify",
-            "text": "<p>Thanh toán bảo mật bằng hệ thống của Shopify.</p>"
+            "title": "Checkout by Shopify",
+            "text": "<p>Secure payment through Shopify checkout.</p>"
           }
         }
       },
@@ -242,7 +242,7 @@
     "reviews": {
       "type": "testimonials",
       "settings": {
-        "heading": "Khách hàng nói gì",
+        "heading": "What customers say",
         "tint": false
       }
     },
@@ -252,22 +252,22 @@
         "q1": {
           "type": "question",
           "settings": {
-            "question": "Tôi có thể tải những loại ảnh nào?",
-            "answer": "<p>Ảnh PNG, JPG và WebP. Trình thiết kế sẽ báo nếu ảnh quá nhỏ để in sắc nét ở kích thước bạn chọn.</p>"
+            "question": "What kinds of images can I upload?",
+            "answer": "<p>PNG, JPG and WebP. The designer warns you if an image is too small to print sharply at the size you chose.</p>"
           }
         },
         "q2": {
           "type": "question",
           "settings": {
-            "question": "Tôi có thể lưu thiết kế và quay lại sau không?",
-            "answer": "<p>Có. Thiết kế được lưu trên thiết bị của bạn, và nếu đăng nhập, bạn mở lại được thiết kế đã lưu từ thiết bị khác.</p>"
+            "question": "Can I save my design and come back later?",
+            "answer": "<p>Yes. Designs are saved on your device, and if you're signed in you can reopen saved designs from another device.</p>"
           }
         },
         "q3": {
           "type": "question",
           "settings": {
-            "question": "Có in được cả mặt sau không?",
-            "answer": "<p>Có với các sản phẩm có vùng in mặt sau. Chọn tab Mặt sau trong trình thiết kế.</p>"
+            "question": "Can you print on the back too?",
+            "answer": "<p>Yes, for products with a back print area. Choose the Back tab in the designer.</p>"
           }
         }
       },
@@ -277,9 +277,9 @@
         "q3"
       ],
       "settings": {
-        "heading": "Câu hỏi thường gặp",
-        "text": "<p>Chưa thấy câu trả lời? Liên hệ với chúng tôi.</p>",
-        "button_label": "Liên hệ",
+        "heading": "Frequently asked questions",
+        "text": "<p>Didn't find your answer? Get in touch.</p>",
+        "button_label": "Contact us",
         "button_link": "",
         "open_first": true,
         "tint": true
@@ -288,8 +288,8 @@
     "newsletter": {
       "type": "newsletter",
       "settings": {
-        "heading": "Nhận tin mới",
-        "text": "<p>Mẫu áo mới và ý tưởng thiết kế, gửi thẳng vào hộp thư của bạn.</p>"
+        "heading": "Stay in the loop",
+        "text": "<p>New tees and design ideas, straight to your inbox.</p>"
       }
     }
   },

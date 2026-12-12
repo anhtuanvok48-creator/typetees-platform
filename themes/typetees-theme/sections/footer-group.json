@@ -8,22 +8,22 @@
         "shop": {
           "type": "menu",
           "settings": {
-            "heading": "Mua sắm",
+            "heading": "Shop",
             "menu": "main-menu"
           }
         },
         "help": {
           "type": "menu",
           "settings": {
-            "heading": "Hỗ trợ",
+            "heading": "Help",
             "menu": "footer"
           }
         },
         "newsletter": {
           "type": "newsletter",
           "settings": {
-            "heading": "Nhận tin mới",
-            "text": "Mẫu mới và ý tưởng thiết kế."
+            "heading": "Stay in the loop",
+            "text": "New styles and design ideas."
           }
         }
       },
@@ -33,7 +33,7 @@
         "newsletter"
       ],
       "settings": {
-        "about": "<p>Áo in chữ và hình do chính bạn thiết kế, in riêng theo từng đơn.</p>",
+        "about": "<p>Tees printed with your own words and images, made one order at a time.</p>",
         "show_payment_icons": true,
         "show_powered_by": false
       }
