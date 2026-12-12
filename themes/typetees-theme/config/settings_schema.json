@@ -10,28 +10,33 @@
   {
     "name": "Colors",
     "settings": [
+      { "type": "paragraph", "content": "Typetees Signature: cobalt, white, near black and lime. Defaults come from the Typetees Design System (packages/typetees-design-system/tokens/brand.json)." },
       { "type": "header", "content": "Brand" },
-      { "type": "color", "id": "color_primary", "label": "Primary (buttons, links)", "default": "#1E7A46" },
-      { "type": "color", "id": "color_primary_dark", "label": "Primary hover", "default": "#145C33" },
+      { "type": "color", "id": "color_primary", "label": "Primary (buttons, links)", "default": "#2457E6" },
+      { "type": "color", "id": "color_primary_dark", "label": "Primary hover", "default": "#1C46C2" },
       { "type": "color", "id": "color_on_primary", "label": "Text on primary", "default": "#FFFFFF" },
-      { "type": "color", "id": "color_tint", "label": "Soft green background", "default": "#EDF6F0" },
+      { "type": "color", "id": "color_tint", "label": "Soft primary background", "default": "#EAF0FD" },
+      { "type": "color", "id": "color_accent", "label": "Accent (highlights, selected states)", "info": "Use sparingly, about 3% of the page.", "default": "#C8F169" },
+      { "type": "color", "id": "color_accent_ink", "label": "Text on accent", "default": "#111318" },
       { "type": "header", "content": "Base" },
       { "type": "color", "id": "color_background", "label": "Background", "default": "#FFFFFF" },
-      { "type": "color", "id": "color_foreground", "label": "Text", "default": "#13241A" },
-      { "type": "color", "id": "color_muted", "label": "Secondary text", "default": "#58695E" },
-      { "type": "color", "id": "color_border", "label": "Borders", "default": "#DCE7E0" },
-      { "type": "color", "id": "color_sale", "label": "Sale badge", "default": "#C2410C" },
-      { "type": "color", "id": "color_error", "label": "Errors", "default": "#B42318" }
+      { "type": "color", "id": "color_surface", "label": "Soft surface", "default": "#F5F6F8" },
+      { "type": "color", "id": "color_foreground", "label": "Text", "default": "#111318" },
+      { "type": "color", "id": "color_muted", "label": "Secondary text", "default": "#4A4E59" },
+      { "type": "color", "id": "color_border", "label": "Borders", "default": "#E3E5EA" },
+      { "type": "color", "id": "color_sale", "label": "Sale badge", "default": "#111318" },
+      { "type": "color", "id": "color_error", "label": "Errors", "default": "#C62828" },
+      { "type": "color", "id": "color_success", "label": "Success", "default": "#18794E" }
     ]
   },
   {
     "name": "Typography",
     "settings": [
-      { "type": "checkbox", "id": "type_use_brand_fonts", "label": "Use Typetees brand fonts", "info": "Be Vietnam Pro from the Typetees Design System, with full Vietnamese support. Turn off to use the font pickers below.", "default": true },
+      { "type": "checkbox", "id": "type_use_brand_fonts", "label": "Use Typetees brand fonts", "info": "BM Daniel for headings and Be Vietnam Pro for text, from the Typetees Design System, with full Vietnamese support. Turn off to use the font pickers below.", "default": true },
       { "type": "font_picker", "id": "type_heading_font", "label": "Headings", "default": "inter_n7" },
       { "type": "font_picker", "id": "type_body_font", "label": "Body", "default": "inter_n4" },
       { "type": "range", "id": "type_body_size", "label": "Body text size", "min": 14, "max": 20, "step": 1, "unit": "px", "default": 16 },
-      { "type": "checkbox", "id": "type_heading_uppercase", "label": "Uppercase headings", "default": false }
+      { "type": "checkbox", "id": "type_heading_uppercase", "label": "Uppercase headings", "info": "BM Daniel always renders in capitals.", "default": true }
     ]
   },
   {
@@ -49,7 +54,7 @@
         "default": "90rem"
       },
       { "type": "range", "id": "min_page_margin", "min": 12, "max": 60, "step": 2, "unit": "px", "label": "Page margin", "default": 20 },
-      { "type": "range", "id": "corner_radius", "min": 0, "max": 24, "step": 2, "unit": "px", "label": "Corner radius", "default": 12 },
+      { "type": "range", "id": "corner_radius", "min": 0, "max": 24, "step": 2, "unit": "px", "label": "Corner radius", "default": 20 },
       { "type": "range", "id": "button_radius", "min": 0, "max": 40, "step": 2, "unit": "px", "label": "Button corner radius", "default": 40 }
     ]
   },

@@ -1,6 +1,20 @@
-<div class="hero hero--{{ section.settings.height }} hero--{{ section.settings.alignment }}{% if section.settings.image == blank %} hero--no-image{% endif %}" style="--overlay: {{ section.settings.overlay | divided_by: 100.0 }};">
-  <div class="hero__media">
-    {%- if section.settings.image -%}
+{%- liquid
+  assign has_image = false
+  if section.settings.image != blank
+    assign has_image = true
+  endif
+  assign bg_mode = false
+  if has_image and section.settings.image_mode == 'background'
+    assign bg_mode = true
+  endif
+-%}
+
+<div
+  class="hero hero--{{ section.settings.height }}{% if bg_mode %} hero--background{% else %} hero--split{% endif %}"
+  style="--overlay: {{ section.settings.overlay | divided_by: 100.0 }};"
+>
+  {%- if bg_mode -%}
+    <div class="hero__bg">
       {{
         section.settings.image
         | image_url: width: 3000
@@ -11,33 +25,72 @@
           widths: '750, 1100, 1500, 2000, 2600, 3000',
           alt: section.settings.image.alt
       }}
-    {%- endif -%}
-  </div>
-  <div class="page-width hero__content">
-    <div class="hero__box">
+    </div>
+  {%- endif -%}
+
+  <div class="page-width hero__grid">
+    <div class="hero__copy">
       {%- if section.settings.eyebrow != blank -%}
-        <span class="eyebrow">{{ section.settings.eyebrow | escape }}</span>
+        <span class="hero__eyebrow">{{ section.settings.eyebrow | escape }}</span>
       {%- endif -%}
       {%- if section.settings.heading != blank -%}
-        <h1 class="hero__heading">{{ section.settings.heading | escape }}</h1>
+        <h1 class="hero__heading">
+          {{- section.settings.heading | escape -}}
+          {%- if section.settings.heading_highlight != blank -%}
+            <span class="hero__highlight">{{ section.settings.heading_highlight | escape }}</span>
+          {%- endif -%}
+        </h1>
       {%- endif -%}
       {%- if section.settings.text != blank -%}
         <div class="hero__text rte">{{ section.settings.text }}</div>
       {%- endif -%}
       <div class="hero__buttons">
         {%- if section.settings.button_label != blank -%}
-          <a class="button{% if section.settings.image != blank %} button--light{% endif %}" href="{{ section.settings.button_link | default: routes.all_products_collection_url }}">
+          <a class="button button--accent button--large" href="{{ section.settings.button_link | default: routes.all_products_collection_url }}">
             {{- section.settings.button_label | escape -}}
             {%- render 'icon', name: 'arrow-right', class: 'icon--small' -%}
           </a>
         {%- endif -%}
         {%- if section.settings.button_2_label != blank -%}
-          <a class="button button--secondary hero__secondary" href="{{ section.settings.button_2_link | default: routes.collections_url }}">
+          <a class="button button--outline-light button--large" href="{{ section.settings.button_2_link | default: routes.collections_url }}">
             {{- section.settings.button_2_label | escape -}}
           </a>
         {%- endif -%}
       </div>
     </div>
+
+    {%- unless bg_mode -%}
+      <div class="hero__art">
+        <span class="hero__disc" aria-hidden="true"></span>
+        {%- if has_image -%}
+          <div class="hero__product">
+            {{
+              section.settings.image
+              | image_url: width: 1400
+              | image_tag:
+                loading: 'eager',
+                fetchpriority: 'high',
+                sizes: '(min-width: 1024px) 45vw, 90vw',
+                widths: '600, 900, 1200, 1400',
+                alt: section.settings.image.alt
+            }}
+          </div>
+        {%- else -%}
+          <div class="hero__tee" aria-hidden="true">
+            <svg viewBox="0 0 300 320" focusable="false">
+              <path d="M95 20 40 45 10 110l45 22 15-30v198h160V102l15 30 45-22-30-65-55-25c-6 22-27 36-55 36S101 42 95 20Z" fill="#fff" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
+            </svg>
+            <span class="hero__tee-print">{{ section.settings.tee_text | escape }}</span>
+          </div>
+        {%- endif -%}
+        {%- if section.settings.sticker_1 != blank -%}
+          <span class="hero__sticker hero__sticker--1">{{ section.settings.sticker_1 | escape }}</span>
+        {%- endif -%}
+        {%- if section.settings.sticker_2 != blank -%}
+          <span class="hero__sticker hero__sticker--2">{{ section.settings.sticker_2 | escape }}</span>
+        {%- endif -%}
+      </div>
+    {%- endunless -%}
   </div>
 </div>
 
@@ -50,33 +103,18 @@
     color: var(--color-on-primary);
   }
 
-  .hero--no-image {
-    background: radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--color-primary) 55%, #8fd3a8) 0, transparent 45%),
-      linear-gradient(135deg, var(--color-primary-dark), var(--color-primary));
-  }
+  .hero--small { min-height: 28rem; }
+  .hero--medium { min-height: 36rem; }
+  .hero--large { min-height: min(46rem, 90svh); }
 
-  .hero--small {
-    min-height: 26rem;
-  }
-
-  .hero--medium {
-    min-height: 34rem;
-  }
-
-  .hero--large {
-    min-height: min(44rem, 88svh);
-  }
-
-  .hero__media,
-  .hero__content {
+  .hero__bg,
+  .hero__grid {
     grid-area: 1 / 1;
   }
 
-  .hero__media {
-    position: relative;
-  }
+  .hero__bg { position: relative; }
 
-  .hero__media img {
+  .hero__bg img {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -84,66 +122,175 @@
     object-fit: cover;
   }
 
-  .hero__media::after {
+  .hero__bg::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, rgba(8, 30, 16, var(--overlay)) 0%, rgba(8, 30, 16, calc(var(--overlay) * 0.4)) 100%);
+    background: linear-gradient(90deg, rgba(17, 19, 24, var(--overlay)) 0%, rgba(17, 19, 24, calc(var(--overlay) * 0.35)) 100%);
   }
 
-  .hero__content {
+  .hero__grid {
     position: relative;
-    display: flex;
+    display: grid;
     align-items: center;
-    padding-block: 4rem;
+    gap: 2.5rem;
+    padding-block: 3.5rem 4rem;
   }
 
-  .hero--center .hero__content {
-    justify-content: center;
-    text-align: center;
+  .hero--split .hero__grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .hero__box {
+  @media (min-width: 990px) {
+    .hero--split .hero__grid {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      padding-block: 5rem;
+    }
+  }
+
+  .hero__copy {
     display: grid;
     gap: 1.25rem;
     max-width: 40rem;
+    justify-items: start;
   }
 
-  .hero .eyebrow {
+  .hero__eyebrow {
+    display: inline-flex;
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hero__heading {
+    font-size: var(--tt-text-4xl, clamp(3rem, 1.6rem + 6vw, 6.5rem));
+    line-height: 0.92;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
     color: inherit;
-    opacity: 0.9;
+  }
+
+  .hero__highlight {
+    display: block;
+    color: var(--color-accent);
   }
 
   .hero__text {
-    font-size: 1.15rem;
-    opacity: 0.92;
+    max-width: 34rem;
+    font-size: 1.125rem;
+    color: rgba(255, 255, 255, 0.9);
   }
 
   .hero__buttons {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
-    margin-top: 0.5rem;
+    margin-top: 0.75rem;
   }
 
-  .hero--center .hero__buttons {
-    justify-content: center;
+  .hero :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
   }
 
-  .hero--no-image .button:not(.hero__secondary) {
-    --btn-bg: var(--color-background);
-    --btn-fg: var(--color-primary);
-    --btn-border: var(--color-background);
+  .hero__art {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 20rem;
   }
 
-  .hero .hero__secondary {
-    --btn-fg: var(--color-on-primary);
-    --btn-border: currentColor;
+  .hero__disc {
+    position: absolute;
+    width: min(88%, 32rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--color-accent);
   }
 
-  .hero .hero__secondary:hover {
-    --btn-bg: rgba(255, 255, 255, 0.12);
-    --btn-fg: var(--color-on-primary);
+  .hero__product {
+    position: relative;
+    width: min(82%, 30rem);
+    aspect-ratio: 4 / 5;
+    border: 3px solid var(--color-foreground);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: 8px 8px 0 var(--color-foreground);
+    transform: rotate(-3deg);
+    background: var(--color-background);
+  }
+
+  .hero__product img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .hero__tee {
+    position: relative;
+    width: min(64%, 20rem);
+    color: var(--color-foreground);
+    transform: rotate(-6deg);
+    filter: drop-shadow(8px 8px 0 var(--color-foreground));
+  }
+
+  .hero__tee svg {
+    width: 100%;
+    height: auto;
+  }
+
+  .hero__tee-print {
+    position: absolute;
+    top: 36%;
+    left: 50%;
+    width: 46%;
+    transform: translateX(-50%);
+    font-family: var(--font-heading-family);
+    font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    line-height: 0.92;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--color-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .hero__sticker {
+    position: absolute;
+    padding: 0.45rem 1rem;
+    border: 2px solid var(--color-foreground);
+    border-radius: 999px;
+    font-family: var(--font-heading-family);
+    font-size: clamp(0.95rem, 0.8rem + 0.5vw, 1.2rem);
+    text-transform: uppercase;
+    box-shadow: 3px 3px 0 var(--color-foreground);
+    white-space: nowrap;
+  }
+
+  .hero__sticker--1 {
+    top: 6%;
+    left: 4%;
+    background: var(--color-background);
+    color: var(--color-foreground);
+    transform: rotate(-8deg);
+  }
+
+  .hero__sticker--2 {
+    bottom: 8%;
+    right: 4%;
+    background: var(--color-foreground);
+    color: var(--color-accent);
+    transform: rotate(6deg);
+  }
+
+  @media (max-width: 749px) {
+    .hero--large { min-height: 0; }
+    .hero__art { min-height: 18rem; }
+    .hero__buttons .button { flex: 1 1 auto; }
   }
 {% endstylesheet %}
 
@@ -152,8 +299,18 @@
   "name": "Hero banner",
   "class": "section-hero",
   "settings": [
-    { "type": "image_picker", "id": "image", "label": "Image" },
-    { "type": "range", "id": "overlay", "label": "Image overlay", "min": 0, "max": 90, "step": 5, "unit": "%", "default": 45 },
+    { "type": "image_picker", "id": "image", "label": "Image", "info": "A product photo works best. Without an image a drawn tee shows your text." },
+    {
+      "type": "select",
+      "id": "image_mode",
+      "label": "Image style",
+      "options": [
+        { "value": "product", "label": "Framed beside the text" },
+        { "value": "background", "label": "Full background" }
+      ],
+      "default": "product"
+    },
+    { "type": "range", "id": "overlay", "label": "Background image overlay", "min": 0, "max": 90, "step": 5, "unit": "%", "default": 45, "visible_if": "{{ section.settings.image_mode == 'background' }}" },
     {
       "type": "select",
       "id": "height",
@@ -165,23 +322,18 @@
       ],
       "default": "large"
     },
-    {
-      "type": "select",
-      "id": "alignment",
-      "label": "Content alignment",
-      "options": [
-        { "value": "left", "label": "Left" },
-        { "value": "center", "label": "Center" }
-      ],
-      "default": "left"
-    },
     { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Made by you" },
-    { "type": "text", "id": "heading", "label": "Heading", "default": "Wear your own words" },
-    { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Design a tee in minutes with our live customizer. Add your text, upload your art and see it on the shirt before you order.</p>" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Wear your", "info": "Display font, all caps. Keep it short." },
+    { "type": "text", "id": "heading_highlight", "label": "Highlighted heading line", "default": "own words" },
+    { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Add your text or upload your art, see it on the shirt, then order. Every piece is printed for you.</p>" },
     { "type": "text", "id": "button_label", "label": "Button label", "default": "Start designing" },
     { "type": "url", "id": "button_link", "label": "Button link" },
     { "type": "text", "id": "button_2_label", "label": "Second button label", "default": "Shop collections" },
-    { "type": "url", "id": "button_2_link", "label": "Second button link" }
+    { "type": "url", "id": "button_2_link", "label": "Second button link" },
+    { "type": "header", "content": "Artwork" },
+    { "type": "text", "id": "tee_text", "label": "Text on the drawn tee", "default": "Your words" },
+    { "type": "text", "id": "sticker_1", "label": "Sticker 1", "default": "Customize" },
+    { "type": "text", "id": "sticker_2", "label": "Sticker 2", "default": "Printed to order" }
   ],
   "presets": [{ "name": "Hero banner" }]
 }

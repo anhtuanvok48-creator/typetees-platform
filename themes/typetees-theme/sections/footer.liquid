@@ -99,7 +99,9 @@
   .footer__logo {
     font-family: var(--font-heading-family);
     font-weight: var(--font-heading-weight);
-    font-size: 1.6rem;
+    font-size: clamp(2rem, 1.4rem + 2vw, 3rem);
+    line-height: 1;
+    text-transform: uppercase;
     color: var(--color-background);
   }
 
@@ -114,7 +116,7 @@
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--color-background);
+    color: var(--color-accent);
   }
 
   .footer__links {

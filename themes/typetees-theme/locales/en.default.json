@@ -41,7 +41,15 @@
       "placeholder_title": "Collection title"
     },
     "testimonials": {
-      "rating": "{{ rating }} out of 5 stars"
+      "rating": "{{ rating }} out of 5 stars",
+      "empty_editor": "Add real customer reviews as blocks. This section stays hidden on the storefront until it has at least one review."
+    },
+    "customizer_mock": {
+      "front": "Front",
+      "back": "Back",
+      "sample": "Your words",
+      "add_text": "Add text",
+      "upload": "Upload image"
     }
   },
   "products": {
@@ -68,7 +76,8 @@
         "other": "Only {{ count }} left"
       },
       "taxes_included": "Taxes included.",
-      "shipping_policy_html": "<a href=\"{{ link }}\">Shipping</a> calculated at checkout."
+      "shipping_policy_html": "<a href=\"{{ link }}\">Shipping</a> calculated at checkout.",
+      "shipping_policy": "Shipping policy"
     }
   },
   "collections": {
@@ -201,5 +210,31 @@
     "enter_using_password": "Enter using password",
     "password": "Password",
     "enter": "Enter"
+  },
+  "showcase": {
+    "eyebrow": "Internal preview",
+    "intro": "Review the Typetees colors, type and components as they render in this theme. Not linked from the storefront navigation.",
+    "colors": "Colors",
+    "typography": "Typography",
+    "buttons": "Buttons",
+    "secondary": "Preview",
+    "loading": "Saving",
+    "small": "Small",
+    "forms": "Forms",
+    "name": "Full name",
+    "size": "Size",
+    "note": "Order note",
+    "badges": "Badges and notices",
+    "new": "New",
+    "design": "Custom design",
+    "notice_info": "Your design is saved on this device.",
+    "products": "Product cards",
+    "no_products": "Add products to see cards here.",
+    "modal": "Modal",
+    "open_modal": "Open a confirmation",
+    "modal_title": "Remove this design?",
+    "modal_body": "This removes the design from this device. It can't be undone.",
+    "cancel": "Cancel",
+    "confirm": "Remove"
   }
 }

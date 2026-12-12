@@ -24,31 +24,76 @@
 
 {% stylesheet %}
   .collection-tile {
+    position: relative;
     display: grid;
-    gap: 0.75rem;
     text-decoration: none;
   }
 
   .collection-tile__media {
-    aspect-ratio: 1;
+    aspect-ratio: 4 / 5;
+    border: 2px solid var(--color-foreground);
+    border-radius: var(--radius-lg);
+    transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
   }
 
   .collection-tile__media img {
     transition: transform 0.5s ease;
   }
 
+  .collection-tile:hover .collection-tile__media {
+    box-shadow: var(--shadow-pop);
+    transform: translate(-3px, -3px);
+  }
+
   .collection-tile:hover .collection-tile__media img {
-    transform: scale(1.04);
+    transform: scale(1.03);
   }
 
   .collection-tile__title {
-    display: inline-flex;
+    position: absolute;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    display: flex;
     align-items: center;
-    gap: 0.4rem;
-    font-weight: 700;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0.6rem 0.6rem 1rem;
+    border: 2px solid var(--color-foreground);
+    border-radius: 999px;
+    background: var(--color-background);
+    font-family: var(--font-heading-family);
+    font-weight: var(--font-heading-weight);
+    font-size: clamp(1rem, 0.85rem + 0.6vw, 1.35rem);
+    line-height: 1;
+    text-transform: uppercase;
+    transition: transform 0.2s var(--ease);
+  }
+
+  .collection-tile__title .icon {
+    width: 1.9rem;
+    height: 1.9rem;
+    padding: 0.4rem;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
   }
 
   .collection-tile:hover .collection-tile__title {
-    color: var(--color-primary);
+    transform: translate(-3px, -3px);
+  }
+
+  .collection-tile:hover .collection-tile__title .icon {
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+
+  .collection-tile:focus-visible {
+    outline: none;
+  }
+
+  .collection-tile:focus-visible .collection-tile__media {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 3px;
   }
 {% endstylesheet %}

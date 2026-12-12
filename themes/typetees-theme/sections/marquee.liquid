@@ -1,0 +1,136 @@
+{%- liquid
+  assign items = section.blocks | where: 'type', 'item'
+-%}
+{%- if items.size > 0 -%}
+  <div class="marquee marquee--{{ section.settings.style }}{% if section.settings.tilt %} marquee--tilt{% endif %}">
+    <div class="marquee__track" style="--marquee-duration: {{ section.settings.speed }}s;">
+      {%- for copy in (1..2) -%}
+        <ul class="marquee__list" role="list"{% if copy == 2 %} aria-hidden="true"{% endif %}>
+          {%- for block in items -%}
+            <li class="marquee__item" {% if copy == 1 %}{{ block.shopify_attributes }}{% endif %}>
+              <span>{{ block.settings.text | escape }}</span>
+              <span class="marquee__star" aria-hidden="true">✦</span>
+            </li>
+          {%- endfor -%}
+        </ul>
+      {%- endfor -%}
+    </div>
+  </div>
+{%- endif -%}
+
+{% stylesheet %}
+  .marquee {
+    overflow: hidden;
+    border-block: 2px solid var(--color-foreground);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+
+  .marquee--primary {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+
+  .marquee--ink {
+    background: var(--color-foreground);
+    color: var(--color-accent);
+  }
+
+  .marquee--tilt {
+    margin-block: 1.5rem;
+    transform: rotate(-1.5deg) scale(1.02);
+  }
+
+  .marquee__track {
+    display: flex;
+    width: max-content;
+    animation: marquee-scroll var(--marquee-duration, 30s) linear infinite;
+  }
+
+  .marquee:hover .marquee__track {
+    animation-play-state: paused;
+  }
+
+  .marquee__list {
+    display: flex;
+    flex: none;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .marquee__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 0.9rem 0 0.9rem 1.5rem;
+    font-family: var(--font-heading-family);
+    font-weight: var(--font-heading-weight);
+    font-size: clamp(1.25rem, 1rem + 1.2vw, 2rem);
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .marquee__star {
+    font-family: var(--font-body-family);
+    font-size: 0.7em;
+  }
+
+  @keyframes marquee-scroll {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee__track {
+      animation: none;
+      flex-wrap: wrap;
+      width: auto;
+    }
+
+    .marquee__list[aria-hidden='true'] {
+      display: none;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Scrolling text",
+  "class": "section-marquee",
+  "settings": [
+    {
+      "type": "select",
+      "id": "style",
+      "label": "Color",
+      "options": [
+        { "value": "accent", "label": "Lime" },
+        { "value": "primary", "label": "Cobalt" },
+        { "value": "ink", "label": "Near black" }
+      ],
+      "default": "accent"
+    },
+    { "type": "range", "id": "speed", "label": "Seconds per loop", "min": 10, "max": 80, "step": 5, "unit": "s", "default": 35 },
+    { "type": "checkbox", "id": "tilt", "label": "Tilt the strip", "default": false }
+  ],
+  "blocks": [
+    {
+      "type": "item",
+      "name": "Text",
+      "settings": [{ "type": "text", "id": "text", "label": "Text", "default": "Your words" }]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Scrolling text",
+      "blocks": [
+        { "type": "item", "settings": { "text": "Your words" } },
+        { "type": "item", "settings": { "text": "Your design" } },
+        { "type": "item", "settings": { "text": "Printed for you" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

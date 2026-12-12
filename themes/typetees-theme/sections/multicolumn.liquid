@@ -1,4 +1,4 @@
-<div class="section{% if section.settings.background == 'tint' %} section--tint{% elsif section.settings.background == 'primary' %} section--primary{% endif %}">
+<div class="section{% if section.settings.background == 'tint' %} section--tint{% elsif section.settings.background == 'primary' %} section--primary{% elsif section.settings.background == 'ink' %} section--ink{% endif %}{% if section.settings.numbered %} columns--numbered{% endif %}">
   <div class="page-width">
     {%- if section.settings.heading != blank -%}
       <div class="section-header section-header--center">
@@ -34,7 +34,7 @@
     </ul>
     {%- if section.settings.button_label != blank -%}
       <div class="columns__cta">
-        <a class="button{% if section.settings.background == 'primary' %} button--light{% endif %}" href="{{ section.settings.button_link }}">{{ section.settings.button_label | escape }}</a>
+        <a class="button{% if section.settings.background == 'primary' or section.settings.background == 'ink' %} button--accent{% endif %}" href="{{ section.settings.button_link }}">{{ section.settings.button_label | escape }}</a>
       </div>
     {%- endif -%}
   </div>
@@ -77,37 +77,53 @@
     place-items: center;
     width: 3.25rem;
     height: 3.25rem;
-    border-radius: 50%;
-    background: var(--color-tint);
-    color: var(--color-primary);
-  }
-
-  .section--tint .column__icon,
-  .section--tint .column__number {
-    background: var(--color-background);
+    border-radius: var(--radius-sm);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
   }
 
   .section--primary .column__icon,
-  .section--primary .column__number {
-    background: rgba(255, 255, 255, 0.14);
-    color: inherit;
+  .section--ink .column__icon {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--color-accent);
   }
 
   .column__number {
+    width: 3.75rem;
+    height: 3.75rem;
+    border: 2px solid var(--color-foreground);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    box-shadow: var(--shadow-pop-sm);
     font-family: var(--font-heading-family);
     font-weight: var(--font-heading-weight);
-    font-size: 1.3rem;
+    font-size: 1.75rem;
+    transform: rotate(-4deg);
+  }
+
+  .columns--numbered .column {
+    padding: 1.5rem;
+    border: 2px solid var(--color-foreground);
+    border-radius: var(--radius-lg);
+    background: var(--color-background);
+    color: var(--color-foreground);
+  }
+
+  .columns--numbered .column__text {
+    color: var(--color-muted);
+    opacity: 1;
   }
 
   .column__title {
-    font-size: 1.2rem;
+    font-size: clamp(1.35rem, 1.2rem + 0.6vw, 1.75rem);
   }
 
   .column__text {
     color: var(--color-muted);
   }
 
-  .section--primary .column__text {
+  .section--primary .column__text,
+  .section--ink .column__text {
     color: inherit;
     opacity: 0.85;
   }
@@ -121,7 +137,8 @@
     text-decoration: none;
   }
 
-  .section--primary .column__link {
+  .section--primary .column__link,
+  .section--ink .column__link {
     color: inherit;
   }
 
@@ -148,8 +165,9 @@
       "label": "Background",
       "options": [
         { "value": "none", "label": "White" },
-        { "value": "tint", "label": "Soft green" },
-        { "value": "primary", "label": "Brand green" }
+        { "value": "tint", "label": "Soft gray" },
+        { "value": "primary", "label": "Brand blue" },
+        { "value": "ink", "label": "Near black" }
       ],
       "default": "none"
     },

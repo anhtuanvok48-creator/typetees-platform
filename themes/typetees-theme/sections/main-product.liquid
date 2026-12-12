@@ -69,7 +69,10 @@
                 {%- if block.settings.show_vendor and product.vendor != blank -%}
                   <p class="eyebrow">{{ product.vendor | escape }}</p>
                 {%- endif -%}
-                <h1 class="h2">{{ product.title | escape }}</h1>
+                {%- if product.tags contains 'customizable' -%}
+                  <span class="badge badge--accent product__custom-badge">{% render 'icon', name: 'brush', class: 'icon--small' %}{{ 'products.product.customizable' | t }}</span>
+                {%- endif -%}
+                <h1 class="h2 product__heading">{{ product.title | escape }}</h1>
               </div>
 
             {%- when 'price' -%}
@@ -184,6 +187,18 @@
                 {%- if block.settings.feature_3 != blank -%}<li>{% render 'icon', name: 'shield', class: 'icon--small' %}{{ block.settings.feature_3 | escape }}</li>{%- endif -%}
               </ul>
 
+            {%- when 'shipping' -%}
+              <div class="product__shipping" {{ block.shopify_attributes }}>
+                {%- render 'icon', name: 'truck' -%}
+                <div>
+                  {%- if block.settings.heading != blank -%}<p class="product__shipping-title">{{ block.settings.heading | escape }}</p>{%- endif -%}
+                  {%- if block.settings.text != blank -%}<div class="rte product__shipping-text">{{ block.settings.text }}</div>{%- endif -%}
+                  {%- if shop.shipping_policy.body != blank -%}
+                    <a class="product__shipping-link" href="{{ shop.shipping_policy.url }}">{{ 'products.product.shipping_policy' | t }}</a>
+                  {%- endif -%}
+                </div>
+              </div>
+
             {%- when 'collapsible_tab' -%}
               <details class="accordion product__tab" {{ block.shopify_attributes }}>
                 <summary>{{ block.settings.heading | escape }}{% render 'icon', name: 'plus', class: 'icon--small' %}</summary>
@@ -244,8 +259,9 @@
     scrollbar-width: none;
     list-style: none;
     padding: 0;
-    border-radius: var(--radius);
-    background: var(--color-tint);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
   }
 
   .product__track::-webkit-scrollbar {
@@ -282,15 +298,24 @@
     width: 4.5rem;
     height: 4.5rem;
     padding: 0;
-    border: 2px solid transparent;
+    border: 2px solid var(--color-border);
     border-radius: calc(var(--radius) * 0.6);
     overflow: hidden;
-    background: var(--color-tint);
+    background: var(--color-surface);
     cursor: pointer;
   }
 
   .product__thumb[aria-current='true'] {
-    border-color: var(--color-primary);
+    border-color: var(--color-foreground);
+    box-shadow: var(--shadow-pop-sm);
+  }
+
+  .product__custom-badge {
+    margin-bottom: 0.75rem;
+  }
+
+  .product__heading {
+    font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
   }
 
   .product__info {
@@ -305,7 +330,8 @@
   }
 
   .product__price .price {
-    font-size: 1.4rem;
+    font-size: 1.5rem;
+    font-weight: 800;
   }
 
   .product__tax {
@@ -325,7 +351,7 @@
 
   .option__label {
     margin-bottom: 0.6rem;
-    font-weight: 600;
+    font-weight: 700;
   }
 
   .option__values {
@@ -353,24 +379,24 @@
     min-width: 3rem;
     min-height: 2.75rem;
     padding: 0.4rem 1rem;
-    border: 1.5px solid var(--color-border);
+    border: 1.5px solid color-mix(in srgb, var(--color-foreground) 25%, var(--color-background));
     border-radius: var(--radius-button);
-    font-weight: 500;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
+    font-weight: 600;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
   }
 
   .option__value:hover span {
-    border-color: var(--color-primary);
+    border-color: var(--color-foreground);
   }
 
   .option__value input:checked + span {
-    border-color: var(--color-primary);
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    border-color: var(--color-foreground);
+    background: var(--color-foreground);
+    color: var(--color-background);
   }
 
   .option__value input:focus-visible + span {
-    outline: 2px solid var(--color-primary);
+    outline: 3px solid var(--color-primary);
     outline-offset: 2px;
   }
 
@@ -393,7 +419,8 @@
 
   .option__value--swatch input:checked + span {
     background: var(--swatch);
-    border-width: 2px;
+    border: 2px solid var(--color-foreground);
+    box-shadow: inset 0 0 0 3px var(--color-background), 0 0 0 3px var(--color-accent);
   }
 
   .product__buy {
@@ -432,7 +459,8 @@
   }
 
   .product__stock--low {
-    color: var(--color-sale);
+    color: var(--color-foreground);
+    font-weight: 700;
   }
 
   .product__description {
@@ -443,10 +471,41 @@
     display: grid;
     gap: 0.6rem;
     padding: 1.1rem 1.25rem;
+    border: 1.5px solid var(--color-border);
     border-radius: var(--radius);
-    background: var(--color-tint);
+    background: var(--color-surface);
     list-style: none;
     font-size: 0.92rem;
+  }
+
+  .product__shipping {
+    display: flex;
+    gap: 0.9rem;
+    align-items: flex-start;
+    padding: 1rem 1.25rem;
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius);
+    font-size: 0.92rem;
+  }
+
+  .product__shipping > .icon {
+    flex: none;
+    color: var(--color-primary);
+  }
+
+  .product__shipping-title {
+    font-weight: 700;
+  }
+
+  .product__shipping-text {
+    color: var(--color-muted);
+  }
+
+  .product__shipping-link {
+    display: inline-block;
+    margin-top: 0.35rem;
+    font-weight: 600;
+    color: var(--color-primary);
   }
 
   .product__features li {
@@ -509,9 +568,19 @@
       "name": "Highlights",
       "limit": 1,
       "settings": [
-        { "type": "text", "id": "feature_1", "label": "Shipping", "default": "Printed and shipped in 2–4 business days" },
-        { "type": "text", "id": "feature_2", "label": "Returns", "default": "Free reprints if anything goes wrong" },
-        { "type": "text", "id": "feature_3", "label": "Quality", "default": "Soft, durable prints that last" }
+        { "type": "paragraph", "content": "Only list promises your store actually keeps." },
+        { "type": "text", "id": "feature_1", "label": "Shipping", "default": "Printed after you order" },
+        { "type": "text", "id": "feature_2", "label": "Returns", "default": "Preview your design before you buy" },
+        { "type": "text", "id": "feature_3", "label": "Quality", "default": "Print files generated at 300 DPI" }
+      ]
+    },
+    {
+      "type": "shipping",
+      "name": "Shipping information",
+      "limit": 1,
+      "settings": [
+        { "type": "text", "id": "heading", "label": "Heading", "default": "Shipping" },
+        { "type": "richtext", "id": "text", "label": "Text", "info": "Shipping times and costs. A link to your shipping policy is added when one is set in Settings > Policies." }
       ]
     },
     {

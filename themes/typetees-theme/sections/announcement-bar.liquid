@@ -16,10 +16,14 @@
 
 {% stylesheet %}
   .announcement-bar {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-foreground);
+    color: var(--color-background);
     font-size: 0.85rem;
-    font-weight: 500;
+    font-weight: 600;
+  }
+
+  .announcement-bar a {
+    color: var(--color-accent);
   }
 
   .announcement-bar__inner {

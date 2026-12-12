@@ -3,114 +3,283 @@
     "hero": {
       "type": "hero",
       "settings": {
+        "image_mode": "product",
         "height": "large",
-        "alignment": "left",
-        "eyebrow": "Made by you",
-        "heading": "Wear your own words",
-        "text": "<p>Design a tee in minutes with our live customizer. Add your text, upload your art and see it on the shirt before you order.</p>",
-        "button_label": "Start designing",
+        "eyebrow": "Typetees · Tự thiết kế",
+        "heading": "Mặc chữ",
+        "heading_highlight": "của bạn",
+        "text": "<p>Thêm chữ, tải ảnh lên, xem ngay trên áo rồi đặt hàng. Mỗi chiếc được in riêng cho bạn.</p>",
+        "button_label": "Bắt đầu thiết kế",
         "button_link": "shopify://collections/all",
-        "button_2_label": "Shop collections",
-        "button_2_link": ""
+        "button_2_label": "Xem bộ sưu tập",
+        "button_2_link": "",
+        "tee_text": "Chữ của tôi",
+        "sticker_1": "Tự thiết kế",
+        "sticker_2": "In theo đơn"
+      }
+    },
+    "marquee": {
+      "type": "marquee",
+      "blocks": {
+        "m1": {
+          "type": "item",
+          "settings": {
+            "text": "Chữ của bạn"
+          }
+        },
+        "m2": {
+          "type": "item",
+          "settings": {
+            "text": "Ảnh của bạn"
+          }
+        },
+        "m3": {
+          "type": "item",
+          "settings": {
+            "text": "Phong cách của bạn"
+          }
+        },
+        "m4": {
+          "type": "item",
+          "settings": {
+            "text": "In riêng từng chiếc"
+          }
+        }
+      },
+      "block_order": [
+        "m1",
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "settings": {
+        "style": "accent",
+        "speed": 35,
+        "tilt": false
+      }
+    },
+    "categories": {
+      "type": "collection-list",
+      "settings": {
+        "heading": "Chọn kiểu áo",
+        "columns": 4,
+        "tint": false
       }
     },
     "how_it_works": {
       "type": "multicolumn",
       "blocks": {
-        "step_1": { "type": "column", "settings": { "icon": "shirt", "title": "Pick your tee", "text": "<p>Choose a style, color and size from our soft, everyday blanks.</p>" } },
-        "step_2": { "type": "column", "settings": { "icon": "brush", "title": "Make it yours", "text": "<p>Add text in any of our fonts, upload a logo or photo and drag it into place.</p>" } },
-        "step_3": { "type": "column", "settings": { "icon": "truck", "title": "We print and ship", "text": "<p>Your design is printed at 300 DPI and on its way in 2–4 business days.</p>" } }
+        "step_1": {
+          "type": "column",
+          "settings": {
+            "icon": "shirt",
+            "title": "Chọn áo",
+            "text": "<p>Chọn kiểu, màu và size bạn thích.</p>"
+          }
+        },
+        "step_2": {
+          "type": "column",
+          "settings": {
+            "icon": "brush",
+            "title": "Thêm dấu ấn",
+            "text": "<p>Gõ chữ, chọn phông, tải logo hoặc ảnh lên rồi kéo vào đúng chỗ.</p>"
+          }
+        },
+        "step_3": {
+          "type": "column",
+          "settings": {
+            "icon": "truck",
+            "title": "Nhận áo",
+            "text": "<p>Chúng tôi in đúng thiết kế bạn đã lưu và giao tới bạn.</p>"
+          }
+        }
       },
-      "block_order": ["step_1", "step_2", "step_3"],
+      "block_order": [
+        "step_1",
+        "step_2",
+        "step_3"
+      ],
       "settings": {
-        "eyebrow": "How it works",
-        "heading": "Three steps to your custom tee",
+        "eyebrow": "Cách hoạt động",
+        "heading": "Ba bước là xong",
         "text": "",
         "columns": 3,
         "numbered": true,
-        "background": "none",
-        "button_label": "",
-        "button_link": ""
+        "background": "primary",
+        "button_label": "Thử ngay",
+        "button_link": "shopify://collections/all"
       }
     },
     "featured": {
       "type": "featured-collection",
       "settings": {
-        "eyebrow": "Best sellers",
-        "heading": "Ready to customize",
+        "eyebrow": "Sẵn sàng tùy biến",
+        "heading": "Áo để bạn ghi dấu",
         "collection": "",
         "limit": 8,
         "columns": 4,
         "columns_mobile": "2",
         "show_view_all": true,
-        "tint": true
+        "tint": false
       }
     },
     "customizer_promo": {
       "type": "image-with-text",
       "blocks": {
-        "point_1": { "type": "point", "settings": { "text": "Live preview on the real product" } },
-        "point_2": { "type": "point", "settings": { "text": "Front and back print areas" } },
-        "point_3": { "type": "point", "settings": { "text": "Print-ready files at 300 DPI" } }
+        "point_1": {
+          "type": "point",
+          "settings": {
+            "text": "Xem trước trực tiếp trên sản phẩm"
+          }
+        },
+        "point_2": {
+          "type": "point",
+          "settings": {
+            "text": "Mặt trước và mặt sau"
+          }
+        },
+        "point_3": {
+          "type": "point",
+          "settings": {
+            "text": "Lưu thiết kế, quay lại sửa tiếp"
+          }
+        }
       },
-      "block_order": ["point_1", "point_2", "point_3"],
+      "block_order": [
+        "point_1",
+        "point_2",
+        "point_3"
+      ],
       "settings": {
-        "image_right": false,
-        "eyebrow": "Live customizer",
-        "heading": "See it on the shirt before you buy",
-        "text": "<p>Pick a font and color, drag your text or logo into place and preview the front and back. What you see is exactly what we print.</p>",
-        "button_label": "Try the customizer",
+        "image_right": true,
+        "eyebrow": "Trình thiết kế",
+        "heading": "Thấy trên áo trước khi mua",
+        "text": "<p>Chọn phông và màu, kéo chữ hoặc logo vào vị trí, xem cả mặt trước lẫn mặt sau. Bản in làm từ đúng thiết kế bạn lưu.</p>",
+        "button_label": "Mở trình thiết kế",
         "button_link": "shopify://collections/all",
-        "tint": false
+        "tint": true
       }
     },
-    "categories": {
-      "type": "collection-list",
-      "settings": { "heading": "Shop by category", "columns": 4, "tint": false }
+    "brand_story": {
+      "type": "rich-text",
+      "blocks": {
+        "h": {
+          "type": "heading",
+          "settings": {
+            "heading": "Mỗi chiếc áo là một câu chuyện",
+            "size": "h1"
+          }
+        },
+        "t": {
+          "type": "text",
+          "settings": {
+            "text": "<p>Typetees dành cho những người muốn nói điều của riêng mình: một câu đùa, một cái tên, một kỷ niệm. Bạn viết, chúng tôi in.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "h",
+        "t"
+      ],
+      "settings": {
+        "alignment": "center",
+        "background": "none"
+      }
     },
     "promises": {
       "type": "multicolumn",
       "blocks": {
-        "promise_1": { "type": "column", "settings": { "icon": "truck", "title": "Fast, tracked shipping", "text": "<p>Free on orders over $75.</p>" } },
-        "promise_2": { "type": "column", "settings": { "icon": "refresh", "title": "Happiness guarantee", "text": "<p>Misprint or wrong size? We'll make it right.</p>" } },
-        "promise_3": { "type": "column", "settings": { "icon": "heart", "title": "Soft, lasting quality", "text": "<p>Premium cotton blanks and durable inks.</p>" } },
-        "promise_4": { "type": "column", "settings": { "icon": "shield", "title": "Secure checkout", "text": "<p>Pay safely with all major methods.</p>" } }
+        "promise_1": {
+          "type": "column",
+          "settings": {
+            "icon": "sparkles",
+            "title": "In theo từng đơn",
+            "text": "<p>Không in sẵn hàng loạt. Áo được in sau khi bạn đặt.</p>"
+          }
+        },
+        "promise_2": {
+          "type": "column",
+          "settings": {
+            "icon": "brush",
+            "title": "Xem trước trực tiếp",
+            "text": "<p>Thấy thiết kế trên áo ngay khi chỉnh.</p>"
+          }
+        },
+        "promise_3": {
+          "type": "column",
+          "settings": {
+            "icon": "check",
+            "title": "File in 300 DPI",
+            "text": "<p>File in được tạo tự động từ thiết kế của bạn.</p>"
+          }
+        },
+        "promise_4": {
+          "type": "column",
+          "settings": {
+            "icon": "shield",
+            "title": "Thanh toán qua Shopify",
+            "text": "<p>Thanh toán bảo mật bằng hệ thống của Shopify.</p>"
+          }
+        }
       },
-      "block_order": ["promise_1", "promise_2", "promise_3", "promise_4"],
+      "block_order": [
+        "promise_1",
+        "promise_2",
+        "promise_3",
+        "promise_4"
+      ],
       "settings": {
         "eyebrow": "",
         "heading": "",
         "text": "",
         "columns": 4,
         "numbered": false,
-        "background": "primary",
+        "background": "ink",
         "button_label": "",
         "button_link": ""
       }
     },
     "reviews": {
       "type": "testimonials",
-      "blocks": {
-        "review_1": { "type": "testimonial", "settings": { "quote": "<p>The customizer was so easy and the print came out crisp. Ordering more for the whole team.</p>", "author": "Alex P.", "detail": "Team order", "rating": 5 } },
-        "review_2": { "type": "testimonial", "settings": { "quote": "<p>Uploaded my band's logo and it looked exactly like the preview. Super soft shirt too.</p>", "author": "Jordan M.", "detail": "Verified buyer", "rating": 5 } },
-        "review_3": { "type": "testimonial", "settings": { "quote": "<p>Made matching tees for a family reunion. Fast shipping and great support.</p>", "author": "Sam R.", "detail": "Verified buyer", "rating": 5 } }
-      },
-      "block_order": ["review_1", "review_2", "review_3"],
-      "settings": { "heading": "Loved by makers", "tint": false }
+      "settings": {
+        "heading": "Khách hàng nói gì",
+        "tint": false
+      }
     },
     "faq": {
       "type": "faq",
       "blocks": {
-        "q1": { "type": "question", "settings": { "question": "How long does printing take?", "answer": "<p>Custom orders are printed within 2–4 business days, then shipped with tracking.</p>" } },
-        "q2": { "type": "question", "settings": { "question": "What files can I upload?", "answer": "<p>PNG, JPG and WebP images. For the sharpest print, upload images that are at least 150 DPI at the printed size. The customizer tells you if an image is too small.</p>" } },
-        "q3": { "type": "question", "settings": { "question": "Can I save my design and come back later?", "answer": "<p>Yes. Designs are saved automatically on your device, and signed-in customers can open saved designs from any device.</p>" } },
-        "q4": { "type": "question", "settings": { "question": "What if my print isn't right?", "answer": "<p>Contact us within 30 days and we'll reprint or refund any misprinted item.</p>" } }
+        "q1": {
+          "type": "question",
+          "settings": {
+            "question": "Tôi có thể tải những loại ảnh nào?",
+            "answer": "<p>Ảnh PNG, JPG và WebP. Trình thiết kế sẽ báo nếu ảnh quá nhỏ để in sắc nét ở kích thước bạn chọn.</p>"
+          }
+        },
+        "q2": {
+          "type": "question",
+          "settings": {
+            "question": "Tôi có thể lưu thiết kế và quay lại sau không?",
+            "answer": "<p>Có. Thiết kế được lưu trên thiết bị của bạn, và nếu đăng nhập, bạn mở lại được thiết kế đã lưu từ thiết bị khác.</p>"
+          }
+        },
+        "q3": {
+          "type": "question",
+          "settings": {
+            "question": "Có in được cả mặt sau không?",
+            "answer": "<p>Có với các sản phẩm có vùng in mặt sau. Chọn tab Mặt sau trong trình thiết kế.</p>"
+          }
+        }
       },
-      "block_order": ["q1", "q2", "q3", "q4"],
+      "block_order": [
+        "q1",
+        "q2",
+        "q3"
+      ],
       "settings": {
-        "heading": "Frequently asked questions",
-        "text": "<p>Can't find what you're looking for? Get in touch and we'll help.</p>",
-        "button_label": "Contact us",
+        "heading": "Câu hỏi thường gặp",
+        "text": "<p>Chưa thấy câu trả lời? Liên hệ với chúng tôi.</p>",
+        "button_label": "Liên hệ",
         "button_link": "",
         "open_first": true,
         "tint": true
@@ -119,10 +288,22 @@
     "newsletter": {
       "type": "newsletter",
       "settings": {
-        "heading": "Get 10% off your first tee",
-        "text": "<p>Join our list for new blanks, design ideas and members-only offers.</p>"
+        "heading": "Nhận tin mới",
+        "text": "<p>Mẫu áo mới và ý tưởng thiết kế, gửi thẳng vào hộp thư của bạn.</p>"
       }
     }
   },
-  "order": ["hero", "how_it_works", "featured", "customizer_promo", "categories", "promises", "reviews", "faq", "newsletter"]
+  "order": [
+    "hero",
+    "marquee",
+    "categories",
+    "how_it_works",
+    "featured",
+    "customizer_promo",
+    "brand_story",
+    "promises",
+    "reviews",
+    "faq",
+    "newsletter"
+  ]
 }

@@ -6,7 +6,18 @@
 }
 
 .section--tint {
-  background: var(--color-tint);
+  background: var(--color-surface);
+}
+
+.section--ink {
+  background: var(--color-foreground);
+  color: var(--color-background);
+}
+
+.section--ink .section-header p,
+.section--ink .muted {
+  color: inherit;
+  opacity: 0.75;
 }
 
 .section--primary {
@@ -40,17 +51,30 @@
 }
 
 .eyebrow {
-  display: inline-block;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-body-family);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-primary);
   margin-bottom: 0.5rem;
 }
 
-.section--primary .eyebrow {
-  color: inherit;
+.eyebrow::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 1.5px var(--color-foreground);
+}
+
+.section--primary .eyebrow,
+.section--ink .eyebrow {
+  color: var(--color-accent);
 }
 
 .muted {
@@ -68,16 +92,17 @@
   justify-content: center;
   gap: 0.5rem;
   min-height: 3rem;
-  padding: 0.75rem 1.6rem;
+  padding: 0.75rem 1.5rem;
   border: 2px solid var(--btn-border);
   border-radius: var(--radius-button);
   background: var(--btn-bg);
   color: var(--btn-fg);
-  font-weight: 600;
+  font-family: var(--font-body-family);
+  font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease), transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 
 .button:hover {
@@ -90,24 +115,60 @@
 }
 
 .button--secondary {
-  --btn-bg: transparent;
-  --btn-fg: var(--color-primary);
+  --btn-bg: var(--color-background);
+  --btn-fg: var(--color-foreground);
+  --btn-border: var(--color-foreground);
+}
+
+.button--secondary:hover,
+.button--accent:hover {
+  box-shadow: var(--shadow-pop-sm);
+  transform: translate(-1px, -1px);
 }
 
 .button--secondary:hover {
-  --btn-bg: var(--color-tint);
-  --btn-fg: var(--color-primary-dark);
+  --btn-bg: var(--color-background);
+  --btn-border: var(--color-foreground);
+}
+
+.button--secondary:active,
+.button--accent:active {
+  box-shadow: none;
+  transform: none;
+}
+
+.button--accent {
+  --btn-bg: var(--color-accent);
+  --btn-fg: var(--color-accent-ink);
+  --btn-border: var(--color-foreground);
+}
+
+.button--accent:hover {
+  --btn-bg: var(--color-accent);
+  --btn-border: var(--color-foreground);
 }
 
 .button--light {
   --btn-bg: var(--color-background);
-  --btn-fg: var(--color-primary);
+  --btn-fg: var(--color-foreground);
   --btn-border: var(--color-background);
 }
 
 .button--light:hover {
-  --btn-bg: var(--color-tint);
-  --btn-border: var(--color-tint);
+  --btn-bg: var(--color-accent);
+  --btn-fg: var(--color-accent-ink);
+  --btn-border: var(--color-accent);
+}
+
+.button--outline-light {
+  --btn-bg: transparent;
+  --btn-fg: var(--color-on-primary);
+  --btn-border: var(--color-on-primary);
+}
+
+.button--outline-light:hover {
+  --btn-bg: rgba(255, 255, 255, 0.12);
+  --btn-border: var(--color-on-primary);
 }
 
 .button--full {
@@ -120,9 +181,18 @@
   font-size: 0.9rem;
 }
 
+.button--large {
+  min-height: 3.4rem;
+  padding: 0.9rem 1.75rem;
+  font-size: 1.05rem;
+}
+
 .button[disabled],
 .button[aria-disabled='true'] {
-  opacity: 0.5;
+  --btn-bg: var(--color-surface);
+  --btn-fg: var(--color-muted);
+  --btn-border: var(--color-border);
+  box-shadow: none;
   cursor: not-allowed;
   transform: none;
 }
@@ -207,7 +277,7 @@
   width: 100%;
   min-height: 3rem;
   padding: 0.7rem 0.9rem;
-  border: 1.5px solid var(--color-border);
+  border: 1.5px solid color-mix(in srgb, var(--color-foreground) 22%, var(--color-background));
   border-radius: var(--style-border-radius-inputs);
   background: var(--color-background);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -217,7 +287,7 @@
 .select:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.18);
+  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.25);
 }
 
 textarea.field__input {
@@ -245,19 +315,22 @@ textarea.field__input {
   gap: 0.6rem;
   align-items: flex-start;
   padding: 0.9rem 1rem;
-  border-radius: var(--radius);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-sm);
   background: var(--color-tint);
   font-size: 0.95rem;
 }
 
 .notice--error {
-  background: color-mix(in srgb, var(--color-error) 10%, var(--color-background));
+  border-left-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 9%, var(--color-background));
   color: var(--color-error);
 }
 
 .notice--success {
-  background: var(--color-tint);
-  color: var(--color-primary-dark);
+  border-left-color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 10%, var(--color-background));
+  color: var(--color-foreground);
 }
 
 .notice ul {
@@ -269,7 +342,7 @@ textarea.field__input {
 .quantity {
   display: inline-flex;
   align-items: center;
-  border: 1.5px solid var(--color-border);
+  border: 1.5px solid var(--color-foreground);
   border-radius: var(--radius-button);
   overflow: hidden;
 }
@@ -338,8 +411,16 @@ textarea.field__input {
   position: relative;
   aspect-ratio: var(--card-ratio);
   overflow: hidden;
+  border: 1.5px solid var(--color-border);
   border-radius: var(--radius);
-  background: var(--color-tint);
+  background: var(--color-surface);
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.card:hover .card__media {
+  border-color: var(--color-foreground);
+  box-shadow: var(--shadow-pop);
+  transform: translate(-3px, -3px);
 }
 
 .card__media img {
@@ -361,7 +442,7 @@ textarea.field__input {
 
 .card:hover .card__media img:only-child,
 .card:hover .card__media img:first-child:not(:has(+ img)) {
-  transform: scale(1.03);
+  transform: scale(1.02);
 }
 
 .card__media .placeholder {
@@ -396,7 +477,7 @@ textarea.field__input {
 .card__title {
   font-family: var(--font-body-family);
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: none;
   letter-spacing: 0;
   line-height: 1.35;
@@ -418,7 +499,7 @@ textarea.field__input {
 }
 
 .card:has(.card__link:focus-visible) .card__media {
-  outline: 2px solid var(--color-primary);
+  outline: 3px solid var(--color-primary);
   outline-offset: 3px;
 }
 
@@ -431,18 +512,20 @@ textarea.field__input {
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.2rem 0.6rem;
+  gap: 0.3em;
+  padding: 0.22rem 0.65rem;
   border-radius: 999px;
   background: var(--color-background);
   color: var(--color-foreground);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.4;
+  white-space: nowrap;
 }
 
 .badge--sale {
   background: var(--color-sale);
-  color: #fff;
+  color: var(--color-background);
 }
 
 .badge--primary {
@@ -450,9 +533,17 @@ textarea.field__input {
   color: var(--color-on-primary);
 }
 
+.badge--accent,
+.card .badge--primary {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  box-shadow: inset 0 0 0 1.5px var(--color-foreground);
+}
+
 .badge--muted {
-  background: var(--color-foreground);
-  color: var(--color-background);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  box-shadow: inset 0 0 0 1.5px var(--color-foreground);
 }
 
 /* ---------- Price ---------- */
@@ -470,7 +561,7 @@ textarea.field__input {
 }
 
 .price--sale .price__current {
-  color: var(--color-sale);
+  color: var(--color-primary);
 }
 
 .price__unit {
@@ -491,9 +582,15 @@ dialog.drawer {
   margin: 0;
   padding: 0;
   border: 0;
+  border-left: 2px solid var(--color-foreground);
   background: var(--color-background);
   color: var(--color-foreground);
-  box-shadow: -10px 0 40px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-soft);
+}
+
+dialog.drawer--left {
+  border-left: 0;
+  border-right: 2px solid var(--color-foreground);
 }
 
 dialog.drawer--left {
@@ -501,7 +598,7 @@ dialog.drawer--left {
 }
 
 dialog.drawer::backdrop {
-  background: rgba(10, 25, 15, 0.45);
+  background: rgba(17, 19, 24, 0.5);
 }
 
 dialog.drawer[open] {
@@ -577,9 +674,10 @@ dialog.drawer--left[open] {
 
 .cart-line__media {
   aspect-ratio: 1;
-  border-radius: calc(var(--radius) * 0.75);
+  border: 1.5px solid var(--color-border);
+  border-radius: calc(var(--radius) * 0.6);
   overflow: hidden;
-  background: var(--color-tint);
+  background: var(--color-surface);
 }
 
 .cart-line__media img {
@@ -615,10 +713,11 @@ dialog.drawer--left[open] {
   display: inline-flex;
   gap: 0.3rem;
   align-items: center;
-  padding: 0.15rem 0.5rem;
+  padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  background: var(--color-tint);
-  color: var(--color-primary-dark);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  box-shadow: inset 0 0 0 1.5px var(--color-foreground);
   font-size: 0.75rem;
   font-weight: 600;
   width: fit-content;
@@ -676,7 +775,7 @@ dialog.drawer--left[open] {
 .shipping-progress__bar {
   height: 0.45rem;
   border-radius: 999px;
-  background: var(--color-tint);
+  background: var(--color-surface);
   overflow: hidden;
 }
 
@@ -702,9 +801,12 @@ dialog.drawer--left[open] {
   place-items: center;
   width: 4.5rem;
   height: 4.5rem;
-  border-radius: 50%;
-  background: var(--color-tint);
-  color: var(--color-primary);
+  border: 2px solid var(--color-foreground);
+  border-radius: var(--radius);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  box-shadow: var(--shadow-pop-sm);
+  transform: rotate(-4deg);
 }
 
 .empty-state p {
@@ -752,8 +854,8 @@ dialog.drawer--left[open] {
 }
 
 .pagination [aria-current='page'] {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-foreground);
+  color: var(--color-background);
   font-weight: 600;
 }
 
@@ -835,7 +937,7 @@ dialog.drawer--left[open] {
 
 .rte blockquote {
   padding-left: 1rem;
-  border-left: 3px solid var(--color-primary);
+  border-left: 4px solid var(--color-accent);
   font-style: italic;
 }
 
@@ -887,18 +989,35 @@ dialog.drawer--left[open] {
   left: 50%;
   bottom: 1.5rem;
   transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
   max-width: calc(100vw - 2rem);
   padding: 0.85rem 1.25rem;
-  border-radius: var(--radius);
+  border-radius: 999px;
+  font-weight: 600;
   background: var(--color-foreground);
   color: var(--color-background);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
   font-size: 0.95rem;
 }
 
+.toast::before {
+  content: '';
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
 .toast--error {
   background: var(--color-error);
   color: #fff;
+}
+
+.toast--error::before {
+  background: #fff;
 }
 
 /* ---------- Search field ---------- */
@@ -923,7 +1042,7 @@ dialog.drawer--left[open] {
     padding: 0.5rem 1rem 0.5rem 2.5rem;
     border: 1.5px solid var(--color-border);
     border-radius: 999px;
-    background: var(--color-tint);
+    background: var(--color-surface);
   }
 
   .search-field__input:focus {
@@ -952,7 +1071,7 @@ dialog.drawer--left[open] {
 
   .tag-list a:hover,
   .tag-list a[aria-current] {
-    border-color: var(--color-primary);
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    border-color: var(--color-foreground);
+    background: var(--color-foreground);
+    color: var(--color-background);
   }

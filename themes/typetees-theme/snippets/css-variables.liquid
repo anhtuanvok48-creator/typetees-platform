@@ -43,6 +43,8 @@
     --page-margin: {{ settings.min_page_margin }}px;
     --radius: {{ settings.corner_radius }}px;
     --radius-button: {{ settings.button_radius }}px;
+    --radius-lg: {{ settings.corner_radius | plus: 8 }}px;
+    --radius-sm: {{ settings.corner_radius | divided_by: 2 }}px;
     --style-border-radius-inputs: {{ settings.corner_radius | at_most: 12 }}px;
 
     --color-primary: {{ settings.color_primary }};
@@ -50,6 +52,14 @@
     --color-primary-dark: {{ settings.color_primary_dark }};
     --color-on-primary: {{ settings.color_on_primary }};
     --color-tint: {{ settings.color_tint }};
+    --color-accent: {{ settings.color_accent }};
+    --color-accent-ink: {{ settings.color_accent_ink }};
+    --color-surface: {{ settings.color_surface }};
+    --color-success: {{ settings.color_success }};
+    --shadow-pop: 4px 4px 0 {{ settings.color_foreground }};
+    --shadow-pop-sm: 2px 2px 0 {{ settings.color_foreground }};
+    --shadow-soft: 0 18px 48px rgba(17, 19, 24, 0.16);
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
     --color-background: {{ settings.color_background }};
     --color-foreground: {{ settings.color_foreground }};
     --color-muted: {{ settings.color_muted }};

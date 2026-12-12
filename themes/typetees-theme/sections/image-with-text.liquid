@@ -1,12 +1,25 @@
 <div class="section{% if section.settings.tint %} section--tint{% endif %}">
   <div class="page-width image-text{% if section.settings.image_right %} image-text--reverse{% endif %}">
-    <div class="media image-text__media">
-      {%- if section.settings.image -%}
+    {%- if section.settings.image -%}
+      <div class="media image-text__media">
         {{ section.settings.image | image_url: width: 1600 | image_tag: loading: 'lazy', sizes: '(min-width: 990px) 50vw, 100vw', widths: '600, 900, 1200, 1600' }}
-      {%- else -%}
-        {{ 'lifestyle-1' | placeholder_svg_tag: 'placeholder' }}
-      {%- endif -%}
-    </div>
+      </div>
+    {%- else -%}
+      <div class="image-text__mock" aria-hidden="true">
+        <div class="image-text__mock-bar">
+          <span class="image-text__mock-tab is-active">{{ 'sections.customizer_mock.front' | t }}</span>
+          <span class="image-text__mock-tab">{{ 'sections.customizer_mock.back' | t }}</span>
+        </div>
+        <div class="image-text__mock-stage">
+          <svg viewBox="0 0 300 320" focusable="false"><path d="M95 20 40 45 10 110l45 22 15-30v198h160V102l15 30 45-22-30-65-55-25c-6 22-27 36-55 36S101 42 95 20Z" fill="#fff" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></svg>
+          <span class="image-text__mock-print">{{ 'sections.customizer_mock.sample' | t }}</span>
+        </div>
+        <div class="image-text__mock-tools">
+          <span class="image-text__mock-tool">{% render 'icon', name: 'type', class: 'icon--small' %}{{ 'sections.customizer_mock.add_text' | t }}</span>
+          <span class="image-text__mock-tool">{% render 'icon', name: 'image', class: 'icon--small' %}{{ 'sections.customizer_mock.upload' | t }}</span>
+        </div>
+      </div>
+    {%- endif -%}
     <div class="image-text__content">
       {%- if section.settings.eyebrow != blank -%}<span class="eyebrow">{{ section.settings.eyebrow | escape }}</span>{%- endif -%}
       <h2>{{ section.settings.heading | escape }}</h2>
@@ -53,6 +66,89 @@
 
   .image-text__media {
     aspect-ratio: 5 / 4;
+    border: 2px solid var(--color-foreground);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .image-text__mock {
+    display: grid;
+    gap: 1rem;
+    padding: 1.25rem;
+    border: 2px solid var(--color-foreground);
+    border-radius: var(--radius-lg);
+    background: var(--color-primary);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .image-text__mock-bar,
+  .image-text__mock-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .image-text__mock-tab {
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    color: var(--color-on-primary);
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  .image-text__mock-tab.is-active {
+    background: var(--color-foreground);
+  }
+
+  .image-text__mock-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 5 / 4;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-foreground);
+  }
+
+  .image-text__mock-stage svg {
+    width: 48%;
+    height: auto;
+  }
+
+  .image-text__mock-print {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+    width: 20%;
+    transform: translateX(-50%);
+    padding: 0.4rem;
+    outline: 3px dashed var(--color-accent);
+    outline-offset: 4px;
+    font-family: var(--font-heading-family);
+    font-size: clamp(0.9rem, 0.6rem + 1vw, 1.4rem);
+    line-height: 0.95;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--color-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .image-text__mock-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+    border: 2px solid var(--color-foreground);
+    border-radius: var(--radius-sm);
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+
+  .image-text__mock-tool .icon {
+    color: var(--color-primary);
   }
 
   .image-text__content {
@@ -85,8 +181,9 @@
     width: 1.6rem;
     height: 1.6rem;
     border-radius: 50%;
-    background: var(--color-primary);
-    color: var(--color-on-primary);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    box-shadow: 0 0 0 1.5px var(--color-foreground);
     flex: none;
   }
 {% endstylesheet %}
@@ -103,7 +200,7 @@
     { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Pick a font and color, drag your text or logo into place and preview the front and back. What you see is exactly what we print.</p>" },
     { "type": "text", "id": "button_label", "label": "Button label", "default": "Try the customizer" },
     { "type": "url", "id": "button_link", "label": "Button link" },
-    { "type": "checkbox", "id": "tint", "label": "Soft green background", "default": false }
+    { "type": "checkbox", "id": "tint", "label": "Soft gray background", "default": false }
   ],
   "blocks": [
     {
