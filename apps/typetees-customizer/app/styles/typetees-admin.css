@@ -52,3 +52,18 @@
 @media (max-width: 600px) {
   .tt-admin-hero { padding: var(--tt-space-5); }
 }
+/* Typetees Studio (dev only) */
+.tt-studio__meta { margin: 0; font-size: var(--tt-text-sm); color: var(--tt-color-ink-soft); }
+.tt-studio__mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--tt-text-xs); word-break: break-all; }
+.tt-studio__master { width: 100%; height: auto; border: 1px solid var(--tt-color-line); border-radius: var(--tt-radius-sm); background: #f4f4f1; }
+.tt-studio__form { display: grid; gap: var(--tt-space-4); }
+.tt-studio__checks { display: flex; flex-wrap: wrap; gap: var(--tt-space-2) var(--tt-space-4); border: 0; margin: 0; padding: 0; }
+.tt-studio__checks legend { margin-bottom: var(--tt-space-2); }
+.tt-studio__checks label { display: inline-flex; align-items: center; gap: var(--tt-space-2); font-size: var(--tt-text-sm); }
+.tt-studio__gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--tt-space-3); }
+.tt-studio__tile { margin: 0; display: grid; gap: var(--tt-space-1); }
+.tt-studio__tile img, .tt-studio__placeholder { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--tt-color-line); border-radius: var(--tt-radius-sm); background: #f4f4f1; }
+.tt-studio__placeholder { display: grid; place-items: center; font-size: var(--tt-text-sm); color: var(--tt-color-ink-soft); text-align: center; padding: var(--tt-space-2); box-sizing: border-box; }
+.tt-studio__tile figcaption { display: grid; gap: 2px; font-size: var(--tt-text-xs); color: var(--tt-color-ink-soft); }
+.tt-studio__tile figcaption strong { color: var(--tt-color-ink); font-size: var(--tt-text-sm); }
+.tt-studio__tile figcaption .tt-badge { justify-self: start; }

@@ -20,6 +20,7 @@ const TYPE_LABEL: Record<string, string> = {
   render_design: "Print files",
   sync_order_metafield: "Order metafield",
   cleanup_uploads: "Upload cleanup",
+  render_mockup: "Mockups",
 };
 const PAGE = 50;
 

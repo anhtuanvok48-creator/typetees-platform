@@ -55,3 +55,26 @@ export function Stat({ label, value, href, tone }: { label: string; value: numbe
     <div className={cls}>{body}</div>
   );
 }
+
+/** Typetees Studio statuses: versions (draft, active, approved, retired) and mockups (queued, rendering, done, failed). */
+const STUDIO_STATUS: Record<string, { tone: string; label: string }> = {
+  draft: { tone: "", label: "Draft" },
+  active: { tone: "success", label: "Active" },
+  approved: { tone: "success", label: "Approved" },
+  retired: { tone: "ink", label: "Retired" },
+  queued: { tone: "warning", label: "Queued" },
+  rendering: { tone: "info", label: "Rendering" },
+  done: { tone: "success", label: "Done" },
+  failed: { tone: "error", label: "Failed" },
+};
+
+export function StudioBadge({ status, locked }: { status: string; locked?: boolean }) {
+  const s = STUDIO_STATUS[status] ?? { tone: "", label: status };
+  return (
+    <span className={`tt-badge${s.tone ? ` tt-badge--${s.tone}` : ""}`}>
+      <i className="tt-dot" aria-hidden="true" />
+      {s.label}
+      {locked ? " · Locked" : ""}
+    </span>
+  );
+}

@@ -133,11 +133,6 @@ async function verifyDevR2() {
   // The bucket must not serve objects anonymously (checked again after upload).
   return { client, checks, endpointHost, bucket: APPROVED_DEV_BUCKET, prefix: settings.S3_PREFIX };
 }
-const VARIANTS = [
-  { key: "white", supplierVariantCode: "PILOT-WHITE", mockupColours: {} },
-  { key: "black", supplierVariantCode: "JSI85I", mockupColours: { handle: "#1b1c1f", inside: "#1b1c1f" } },
-  { key: "navy", supplierVariantCode: "OBKU2B", mockupColours: { handle: "#1f2b4a", inside: "#1f2b4a" } },
-];
 const SAMPLE = { mood: "POWERED BY COFFEE", name: "maya" };
 
 async function main() {
@@ -162,12 +157,10 @@ async function main() {
   // App modules after DATABASE_URL is set (the Prisma client connects lazily).
   const { default: db } = await import("../../app/db.server");
   const { LocalDiskStorage, setStorage, storage } = await import("../../app/services/storage.server");
-  const { storeStudioFile } = await import("../../app/models/files.server");
-  const { requestMockups, viewConfigSha256, mockupWriteTarget, renderMockupJob } = await import("../../app/models/studio-mockups.server");
+  const { requestMockups, mockupWriteTarget, renderMockupJob } = await import("../../app/models/studio-mockups.server");
   const { claimNext, completeJob, failJob } = await import("../../app/models/jobs.server");
-  const { parseMockupView, viewAssetKeys } = await import("../../app/studio/mockup/view");
+  const { parseMockupView } = await import("../../app/studio/mockup/view");
   const { loadView, renderMockup } = await import("../../app/studio/mockup/render.server");
-  const { PRODUCTS } = await import("../product-launch/catalog");
   const A = await import("../product-launch/art");
 
   let r2: Awaited<ReturnType<typeof verifyDevR2>> | null = null;
@@ -212,41 +205,9 @@ async function main() {
 
   // --- Studio rows -----------------------------------------------------------
   const tImport = performance.now();
-  const mug = PRODUCTS.find((p) => p.key === "mug")!;
-  const now = new Date();
-  const base = await db.productBase.create({
-    data: {
-      shop: SHOP, key: "mug-11oz-two-tone", version: 1, category: "mug", name: mug.supplier.name, supplier: "PrintDoors", supplierProductId: String(mug.supplier.productId),
-      variants: { create: VARIANTS.map((v, i) => ({ ...v, optionValues: [v.key], sortOrder: i })) },
-      productionTemplates: { create: [{ areaKey: "wrap", label: "Mug wrap", widthMm: A.MUG_AREA.w.toFixed(2), heightMm: A.MUG_AREA.h.toFixed(2), dpi: mug.dpi, wraps: true }] },
-    },
-  });
-  await db.productBase.update({ where: { id: base.id }, data: { status: "active", lockedAt: now } });
-  const profile = await db.customizationProfile.create({
-    data: { shop: SHOP, key: "mood-name", version: 1, name: "Mood + name", zones: { create: mug.zones.map((z, i) => ({ key: z.id, areaKey: z.areaId, kind: z.kind, sortOrder: i, definition: z as never })) } },
-  });
-  await db.customizationProfile.update({ where: { id: profile.id }, data: { status: "active", lockedAt: now } });
-  const masterFile = (await storeStudioFile({ shop: SHOP, kind: "studio_artwork", bytes: master, mimeType: "image/png", sha256: sha(master), width: 4429, height: 1897 })).file;
-  const artwork = await db.artwork.create({ data: { shop: SHOP, key: "daily-mood-club-mug", title: mug.title } });
-  const version = await db.artworkVersion.create({
-    data: { artworkId: artwork.id, version: 1, productBaseId: base.id, customizationProfileId: profile.id, artworkType: "panel_set", layers: { create: [{ areaKey: "wrap", key: "master", role: "master", fileId: masterFile.id }] } },
-  });
-  await db.artworkVersion.update({ where: { id: version.id }, data: { status: "approved", lockedAt: now } });
-  const views = [];
-  for (const [i, d] of viewDirs.entries()) {
-    const config = JSON.parse(readFileSync(path.join(templatesDir, d, "view.json"), "utf8"));
-    const view = parseMockupView(config);
-    const assets = [];
-    for (const key of viewAssetKeys(view)) {
-      const bytes = readFileSync(path.join(templatesDir, d, key));
-      const mimeType = key.endsWith(".png") ? "image/png" : "application/octet-stream";
-      const file = (await storeStudioFile({ shop: SHOP, kind: "studio_mockup_asset", bytes, mimeType, sha256: sha(bytes) })).file;
-      assets.push({ assetKey: key, role: key.replace(/\..*$/, ""), fileId: file.id });
-    }
-    views.push({ key: d, label: view.label, kind: view.kind, sortOrder: i, config, configSha256: viewConfigSha256(config), assets: { create: assets } });
-  }
-  const template = await db.mockupTemplate.create({ data: { shop: SHOP, productBaseId: base.id, key: "mockups-design-md1231", version: 1, name: "Mockups Design glossy white ceramic mug", views: { create: views } } });
-  await db.mockupTemplate.update({ where: { id: template.id }, data: { status: "active", lockedAt: now } });
+  // The same import the Studio admin runs (approved here, as the pilot renders right away).
+  const { importMugPilot } = await import("../../app/models/studio-admin.server");
+  const { version, template } = await importMugPilot({ shop: SHOP, templatesDir, masterPath, approveArtwork: true });
   const importMs = Math.round(performance.now() - tImport);
 
   // --- run the queue like the worker does, timing each job ---------------------
