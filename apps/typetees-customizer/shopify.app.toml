@@ -1,7 +1,10 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+#
+# DEVELOPMENT app for typetees-development.myshopify.com, hosted on Railway
+# (environment "development": web-dev + its own Postgres, R2 typetees-development-files/dev-app/).
 
 client_id = "f1531cb141f4f2b4abcf4d582446961d"
-application_url = "https://example.com"
+application_url = "https://web-dev-development-1cad9ef6.up.railway.app"
 embedded = true
 name = "typetees-customizer"
 
@@ -66,8 +69,13 @@ prefix = "apps"
 subpath = "typetees"
 
 [auth]
-redirect_urls = [ "https://example.com/api/auth" ]
+redirect_urls = [
+  "https://web-dev-development-1cad9ef6.up.railway.app/auth/callback",
+  "https://web-dev-development-1cad9ef6.up.railway.app/auth/shopify/callback",
+  "https://web-dev-development-1cad9ef6.up.railway.app/api/auth/callback",
+]
 
 [build]
-include_config_on_deploy = true
-automatically_update_urls_on_dev = true
+# The dev app is hosted on Railway (environment "development", service web-dev),
+# so `shopify app dev` must not swap these URLs for a temporary tunnel.
+automatically_update_urls_on_dev = false
