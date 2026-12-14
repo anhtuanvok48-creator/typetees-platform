@@ -162,6 +162,26 @@ export function productFingerprint(p: ShopifyProduct) {
 }
 
 /** Field names that differ between two fingerprinted snapshots (for conflict events). */
+/**
+ * sha256 of each managed $app metafield value. Snapshots stored in the audit log keep these hashes,
+ * not the values: the log redacts URL query strings, so a stored value would no longer compare equal.
+ */
+export function appMetafieldHashes(m: Record<string, string | null | undefined>): Record<string, string | null> {
+  return Object.fromEntries(["customizer", "studio", "fulfillment"].map((k) => [k, m[k] == null ? null : createHash("sha256").update(m[k] as string).digest("hex")]));
+}
+
+/** Compact record of the managed fields, kept in the audit log so a later conflict can name what changed. */
+export function managedSnapshot(p: ShopifyProduct) {
+  return {
+    title: p.title,
+    handle: p.handle,
+    status: p.status,
+    variants: p.variants.map((v) => ({ id: v.id, sku: v.sku, price: v.price, selectedOptions: v.selectedOptions })),
+    media: p.media.map((m) => ({ id: m.id })),
+    appMetafieldHashes: appMetafieldHashes(p.appMetafields),
+  };
+}
+
 export function fingerprintDiff(a: ShopifyProduct, b: ShopifyProduct): string[] {
   const out: string[] = [];
   for (const k of ["title", "handle", "status"] as const) if (a[k] !== b[k]) out.push(k);

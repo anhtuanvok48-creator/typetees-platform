@@ -11,9 +11,16 @@ const prod = readFileSync(path.join(root, "shopify.app.production.toml"), "utf8"
 const shared = (toml: string) => toml.slice(toml.indexOf("[access_scopes]"), toml.indexOf("[auth]")).trim();
 const value = (toml: string, key: string) => toml.match(new RegExp(`^${key}\\s*=\\s*"([^"]*)"`, "m"))?.[1];
 
+// Studio's product webhooks are development-only until the production rollout of Studio
+// is approved; adding them to production is a deliberate, separate change.
+const devOnlyStudioWebhooks = (toml: string) =>
+  toml.replace(/ {2}\[\[webhooks\.subscriptions\]\]\n {2}uri = "\/webhooks\/products\/(update|delete)"\n {2}topics = \[ "products\/(update|delete)" \]\n\n/g, "");
+
 describe("production Shopify app config", () => {
   it("has the same scopes, metafields, webhooks and app proxy as development", () => {
-    expect(shared(prod)).toBe(shared(dev));
+    expect(shared(prod)).toBe(devOnlyStudioWebhooks(shared(dev)));
+    expect(shared(dev)).toContain('topics = [ "products/update" ]');
+    expect(shared(prod)).not.toContain("products/update");
     expect(shared(prod)).toContain('topics = [ "refunds/create" ]');
   });
 

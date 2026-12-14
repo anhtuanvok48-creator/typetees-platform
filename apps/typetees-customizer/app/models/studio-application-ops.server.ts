@@ -15,7 +15,9 @@ import type { StudioGql } from "../studio/shopify/admin.server";
 import { studioWriteRefusal } from "../studio/shopify/guard.server";
 import {
   appendMedia,
+  appMetafieldHashes,
   fingerprintDiff,
+  managedSnapshot,
   isStudioOwned,
   metafieldsDelete,
   metafieldsSet,
@@ -27,7 +29,7 @@ import {
   type ProductSetInput,
   type ShopifyProduct,
 } from "../studio/shopify/product.server";
-import { ApplicationError, isTerminal, recordEvent, recordedBackupSha, verifyBackup, verifyBackupImage, type Actor, type BackupDocument } from "./studio-applications.server";
+import { ApplicationError, isTerminal, recordEvent, recordedBackupSha, redact, verifyBackup, verifyBackupImage, type Actor, type BackupDocument } from "./studio-applications.server";
 
 const webhookActor: Actor = { type: "webhook" };
 
@@ -113,9 +115,19 @@ export async function handleProductUpdate(shop: string, hook: ProductWebhook, gq
 
 /** Field names that differ from what Studio last wrote (best effort: from the last verify snapshot). */
 async function changedFields(app: ProductApplication, product: ShopifyProduct) {
-  const lastVerify = await db.applicationEvent.findFirst({ where: { applicationId: app.id, step: "S8", result: "ok" }, orderBy: { createdAt: "desc" } });
-  const snap = (lastVerify?.details as { snapshot?: ShopifyProduct } | null)?.snapshot;
-  return snap ? fingerprintDiff(snap, product) : ["managed fields (title, handle, status, variants, media or $app metafields)"];
+  // The latest record of what Studio accepted as the product's state: the last verified apply or an accepted conflict.
+  const lastVerify = await db.applicationEvent.findFirst({
+    where: { applicationId: app.id, OR: [{ step: "S8", result: "ok" }, { action: "conflict_accepted", result: "ok" }] },
+    orderBy: { createdAt: "desc" },
+  });
+  const snap = (lastVerify?.details as { snapshot?: ShopifyProduct & { appMetafieldHashes?: Record<string, string | null> } } | null)?.snapshot;
+  if (!snap) return ["managed fields (title, handle, status, variants, media or $app metafields)"];
+  // Metafields are compared by hash (current snapshots) or in the same redacted form the log stored (older ones).
+  const current = snap.appMetafieldHashes
+    ? { ...product, appMetafields: appMetafieldHashes(product.appMetafields) }
+    : { ...product, appMetafields: redact(product.appMetafields) };
+  const before = { ...snap, appMetafields: snap.appMetafieldHashes ?? snap.appMetafields } as ShopifyProduct;
+  return fingerprintDiff(before, current as ShopifyProduct);
 }
 
 export async function handleProductDelete(shop: string, hook: ProductWebhook) {
@@ -148,7 +160,7 @@ export async function acceptShopifyChanges(shop: string, actor: Actor, id: strin
   if (product.status !== "DRAFT") throw new ApplicationError(`The product is ${product.status}; Studio only manages DRAFT products in Milestone 6. Detach instead.`, "NOT_DRAFT");
   const fp = productFingerprint(product);
   await db.productApplication.update({ where: { id: app.id }, data: { status: app.lastAppliedHash ? "applied" : "prepared", lastShopifyFingerprint: fp, lastShopifyUpdatedAt: new Date(product.updatedAt), lastError: null } });
-  await recordEvent({ application: app, action: "conflict_accepted", result: "ok", actor, details: { fingerprint: fp, previousFingerprint: app.lastShopifyFingerprint } });
+  await recordEvent({ application: app, action: "conflict_accepted", result: "ok", actor, details: { fingerprint: fp, previousFingerprint: app.lastShopifyFingerprint, snapshot: managedSnapshot(product) } });
 }
 
 async function managedMetafieldProblems(app: ProductApplication, product: ShopifyProduct) {

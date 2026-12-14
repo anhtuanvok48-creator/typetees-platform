@@ -53,6 +53,10 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     return { step, label, state };
   });
 
+  // SKUs already on the product after the last verified apply ("Kept" in the preview, not "New").
+  const lastVerified = app.events.find((e) => e.step === "S8" && e.result === "ok");
+  const appliedSkus = new Set(((lastVerified?.details as { snapshot?: { variants?: { sku: string | null }[] } } | null)?.snapshot?.variants ?? []).map((v) => v.sku));
+
   // Restore plan (adopted, read only) when the person asked for it.
   const url = new URL(request.url);
   let restore = null as null | { restore: { field: string; current: string; backup: string }[]; notRestored: { field: string; why: string }[]; notBackedUp: string[]; studioImagesLeft: number; missing: { id: string; alt: string | null }[]; error?: string };
@@ -104,7 +108,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           title: payload.product.title ?? null,
           handle: payload.product.handle ?? null,
           optionName: payload.product.optionName,
-          variants: payload.variants.map((v) => ({ key: v.key, option: v.optionValue, sku: v.sku, price: v.price, cost: v.cost, kept: Boolean(v.variantGid) })),
+          variants: payload.variants.map((v) => ({ key: v.key, option: v.optionValue, sku: v.sku, price: v.price, cost: v.cost, kept: Boolean(v.variantGid) || appliedSkus.has(v.sku) })),
           media: payload.media.map((m) => ({ id: m.mockupId, alt: m.alt, url: signedFileUrl(m.fileId, 3600) })),
           storefront: { areas: payload.customizer.areas.map((a) => `${a.label} ${a.widthIn}×${a.heightIn} in`), zones: payload.customizer.zones.length, requireDesign: payload.customizer.requireDesign },
         }
@@ -410,7 +414,7 @@ export default function ApplicationDetail() {
                     <td className="tt-studio__meta">{new Date(e.at).toLocaleString()}</td>
                     <td>{e.action}{e.error && <div className="tt-admin__error" title={e.error}>{e.error}</div>}</td>
                     <td>{e.step ?? ""}</td>
-                    <td><StudioBadge status={e.result === "ok" ? "done" : e.result === "info" ? "queued" : e.result} /></td>
+                    <td><StudioBadge status={e.result === "ok" ? "done" : e.result === "info" ? "started" : e.result} /></td>
                     <td className="tt-studio__meta">{e.actor}</td>
                     <td>{e.version ? `v${e.version}` : ""}</td>
                   </tr>

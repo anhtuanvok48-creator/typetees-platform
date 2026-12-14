@@ -29,6 +29,7 @@ import { StudioWriteRefused, studioWriteRefusal } from "../studio/shopify/guard.
 import {
   appendMedia,
   findSkus,
+  managedSnapshot,
   mediaTag,
   metafieldsSet,
   productFingerprint,
@@ -267,14 +268,7 @@ export async function applyArtworkJob(shop: string, raw: Record<string, unknown>
       data: { status: "applied", lastAppliedHash: job.payloadHash, lastShopifyFingerprint: fp, lastShopifyUpdatedAt: new Date(final.updatedAt), shopifyHandle: final.handle, appliedAt: new Date(), lastError: null },
     });
     // A compact snapshot of the managed fields, so a later conflict can name what changed.
-    const snapshot = {
-      title: final.title,
-      handle: final.handle,
-      status: final.status,
-      variants: final.variants.map((v) => ({ id: v.id, sku: v.sku, price: v.price, selectedOptions: v.selectedOptions })),
-      media: final.media.map((m) => ({ id: m.id })),
-      appMetafields: final.appMetafields,
-    };
+    const snapshot = managedSnapshot(final);
     await ok("S8", { fingerprint: fp, updatedAt: final.updatedAt, snapshot }, t0);
     await recordEvent({ ...base, application: app, action: "applied", result: "ok", details: { productId, runId: job.runId } });
   } catch (err) {

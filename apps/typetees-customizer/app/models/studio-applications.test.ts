@@ -530,6 +530,24 @@ describe("products/update and products/delete webhooks (T-WH)", () => {
     expect(await h.client.applicationEvent.count({ where: { applicationId: app.id, action: "external_change" } })).toBe(1);
   });
 
+  it("names only the real change when metafield values carry URLs with query strings (live test 2026-12-14)", async () => {
+    // The audit log redacts URL query strings; a title-only edit must not be reported as a metafield change.
+    const s = await seed();
+    const fulfillment = { supplier: "PrintDoors", url: "https://cdn.test/files/mockup.png?v=1797059998", variants: { "DMC-MUG-BLACK": { variantCode: "JSI85I" }, "DMC-MUG-NAVY": { variantCode: "OBKU2B" } } };
+    const p = mugProduct({ metafields: { fulfillment: { type: "json", value: JSON.stringify(fulfillment) } } });
+    const app = await prepareAndApply(adoptSel(s, p.id));
+    expect(app.status).toBe("applied");
+    expect(JSON.parse(p.metafields.fulfillment.value).url).toBe(fulfillment.url);
+    p.title = "Daily Mood Club Mug (test)";
+    const r = await handleProductUpdate(DEV, { webhookId: "t1", productId: p.id, updatedAt: "2027-01-01T00:00:01Z" }, gql());
+    expect(r).toEqual({ result: "conflict", fields: ["title"] });
+    // After Accept, the next change is named against the accepted state, not the original apply.
+    await acceptShopifyChanges(DEV, actor, app.id, gql());
+    p.title = "Daily Mood Club Mug";
+    const back = await handleProductUpdate(DEV, { webhookId: "t2", productId: p.id, updatedAt: "2027-01-01T00:00:02Z" }, gql());
+    expect(back).toEqual({ result: "conflict", fields: ["title"] });
+  });
+
   it("products without an application are ignored; delete marks deleted; detached and deleted are terminal (A5)", async () => {
     const s = await seed();
     expect((await handleProductUpdate(DEV, { webhookId: "x", productId: "gid://shopify/Product/1", updatedAt: null }, gql())).result).toBe("no_application");

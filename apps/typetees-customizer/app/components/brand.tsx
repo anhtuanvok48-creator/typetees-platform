@@ -69,6 +69,7 @@ const STUDIO_STATUS: Record<string, { tone: string; label: string }> = {
   // Milestone 6 applications (ProductApplication.status)
   prepared: { tone: "info", label: "Prepared" },
   applying: { tone: "info", label: "Applying" },
+  started: { tone: "info", label: "Started" },
   applied: { tone: "success", label: "Applied" },
   conflict: { tone: "warning", label: "Conflict" },
   deleted: { tone: "ink", label: "Deleted" },
