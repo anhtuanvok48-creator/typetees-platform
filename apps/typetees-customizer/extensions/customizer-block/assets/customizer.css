@@ -511,8 +511,8 @@
 }
 /* Live product photo (zone mode): replaces the flat wrap once loaded. */
 .tt-stage__live { display: none; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
-.tt-stage.is-live:not(.is-flat) .tt-stage__live { display: block; }
-.tt-stage.is-live:not(.is-flat) .tt-stage__photo, .tt-stage.is-live:not(.is-flat) .tt-stage__print { display: none; }
+.tt-stage.is-live .tt-stage__live { display: block; }
+.tt-stage.is-live .tt-stage__photo, .tt-stage.is-live .tt-stage__print { display: none; }
 .tt-stage__updating {
   position: absolute;
   right: var(--tt-space-2);
@@ -527,7 +527,6 @@
 }
 .tt-stage__updating:empty { display: none; }
 .tt-stage.is-updating .tt-stage__live { opacity: 0.85; }
-.tt-stage__toggle { justify-self: start; }
 .tt-stage__hint { margin: 0; font-size: var(--tt-text-sm); color: var(--tt-color-ink-soft); }
 
 /* ---------- Tools ---------- */
@@ -648,7 +647,6 @@
 .tt-dialog__item figcaption { padding: var(--tt-space-2) var(--tt-space-3); font-weight: var(--tt-font-weight-bold); border-top: 1.5px solid var(--tt-color-line); background: var(--tt-color-white); }
 .tt-dialog__body { display: grid; gap: var(--tt-space-4); }
 .tt-dialog__body [hidden] { display: none; }
-.tt-dialog__tabs { flex-wrap: wrap; }
 .tt-photo { position: relative; }
 .tt-photo__img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; background: var(--tt-color-surface); }
 .tt-photo.is-loading .tt-photo__img, .tt-photo.is-error .tt-photo__img { visibility: hidden; }

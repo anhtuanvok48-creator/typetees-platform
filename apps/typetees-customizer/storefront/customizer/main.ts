@@ -116,7 +116,7 @@ export class Customizer {
   private mockup!: HTMLImageElement;
   private overlay!: SVGSVGElement;
   /** Live product photo with the personalization (zone mode, when available). */
-  private live: { img: HTMLImageElement; status: HTMLElement; toggle: HTMLButtonElement; src: string; timer?: number; seq: number } | null = null;
+  private live: { img: HTMLImageElement; status: HTMLElement; src: string; timer?: number; seq: number } | null = null;
   private tabs!: HTMLDivElement;
   private layerList!: HTMLUListElement;
   private props!: HTMLDivElement;
@@ -486,24 +486,15 @@ export class Customizer {
   /**
    * Zone mode: show the product photo, turned to the personalized side, in
    * place of the flat wrap. It re-renders on the server shortly after the
-   * shopper stops typing; the flat preview stays until the first photo loads.
+   * shopper stops typing; the flat preview shows only until the first photo loads.
    */
   private async setupLiveStage() {
     const { available } = await this.realistic();
     if (!available || this.live) return;
     const img = el("img", { class: "tt-stage__live", alt: this.t("mockup_live_alt", "Your mug with your personalization"), decoding: "async" });
     const status = el("p", { class: "tt-stage__updating", role: "status", "aria-live": "polite" });
-    const toggle = el("button", { type: "button", class: "tt-btn tt-btn--secondary tt-btn--small tt-stage__toggle", "aria-pressed": "false" }, this.t("show_flat", "Show flat design"));
-    toggle.hidden = true;
-    toggle.addEventListener("click", () => {
-      const flat = !this.stage.classList.contains("is-flat");
-      this.stage.classList.toggle("is-flat", flat);
-      toggle.setAttribute("aria-pressed", String(flat));
-      toggle.textContent = flat ? this.t("show_photo", "Show on mug") : this.t("show_flat", "Show flat design");
-    });
     this.stage.append(img, status);
-    this.stage.insertAdjacentElement("afterend", toggle);
-    this.live = { img, status, toggle, src: "", seq: 0 };
+    this.live = { img, status, src: "", seq: 0 };
     this.scheduleLive(0);
   }
 
@@ -526,7 +517,6 @@ export class Customizer {
         this.stage.classList.add("is-live");
         this.stage.classList.remove("is-updating");
         live.status.textContent = "";
-        live.toggle.hidden = false;
       };
       next.onerror = () => {
         if (seq !== live.seq) return;
@@ -979,9 +969,7 @@ export class Customizer {
     close.addEventListener("click", () => d.close());
     d.appendChild(close);
     d.appendChild(el("h2", { class: "tt-dialog__title" }, this.t("preview_title", "Preview your personalization")));
-    const design = this.designPreviewGrid();
     const body = el("div", { class: "tt-dialog__body" });
-    body.appendChild(design);
     d.appendChild(body);
     if (typeof d.showModal === "function") d.showModal();
     else d.setAttribute("open", "");
@@ -989,46 +977,14 @@ export class Customizer {
       if (e.target === d) d.close();
     }, { once: true });
 
-    // Realistic Mockup Preview: only when the app has a product photo template for it.
+    // Products with a product photo template show the personalization on the
+    // real product only; others keep the design preview.
     void this.realistic().then(({ available, images }) => {
-      if (!available || !d.open || !d.contains(body)) return;
-      const uid = `ttpv${Math.random().toString(36).slice(2, 8)}`;
-      const tabs = el("div", { class: "tt-tabs tt-area-tabs tt-dialog__tabs", role: "tablist", "aria-label": this.t("preview_modes", "Preview type") });
-      const photos = this.realisticGrid(images);
-      const panels = [
-        { label: this.t("mockup_tab", "Realistic Mockup Preview"), node: photos },
-        { label: this.t("design_tab", "Design Preview"), node: design },
-      ];
-      const buttons = panels.map((p, i) => {
-        p.node.id = `${uid}-panel-${i}`;
-        p.node.setAttribute("role", "tabpanel");
-        p.node.setAttribute("aria-labelledby", `${uid}-tab-${i}`);
-        const b = el("button", { type: "button", role: "tab", class: "tt-tab", id: `${uid}-tab-${i}`, "aria-controls": p.node.id }, p.label);
-        return b;
-      });
-      const select = (i: number, focus = false) => {
-        buttons.forEach((b, j) => {
-          b.setAttribute("aria-selected", String(i === j));
-          b.tabIndex = i === j ? 0 : -1;
-          panels[j].node.hidden = i !== j;
-        });
-        if (focus) buttons[i].focus();
-      };
-      buttons.forEach((b, i) => {
-        b.addEventListener("click", () => select(i));
-        b.addEventListener("keydown", (e) => {
-          const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-          if (!step) return;
-          e.preventDefault();
-          select((i + step + buttons.length) % buttons.length, true);
-        });
-        tabs.appendChild(b);
-      });
-      body.prepend(tabs);
-      body.appendChild(photos);
-      select(0);
+      if (!d.open || !d.contains(body)) return;
+      body.appendChild(available ? this.realisticGrid(images) : this.designPreviewGrid());
     });
   }
+
 
   // -------------------------------------------------------------------------
   // Saved designs
