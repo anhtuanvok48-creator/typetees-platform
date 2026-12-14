@@ -37,7 +37,7 @@ if (host === "localhost") {
 
 export default defineConfig({
   server: {
-    allowedHosts: [host],
+    allowedHosts: [host, "arrested-regression-champion-interactive.trycloudflare.com"],
     cors: {
       preflightContinue: true,
     },
@@ -57,5 +57,9 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: ["@shopify/app-bridge-react"],
+    // Server-only native module (print/mockup rendering). The dev dependency
+    // scanner reaches it through .server imports of the Studio routes and
+    // can't pre-bundle a .node binary; the browser never loads it.
+    exclude: ["@resvg/resvg-js"],
   },
 }) satisfies UserConfig;
