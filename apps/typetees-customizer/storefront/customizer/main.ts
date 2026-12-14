@@ -115,6 +115,7 @@ export class Customizer {
   private stage!: HTMLDivElement;
   private mockup!: HTMLImageElement;
   private overlay!: SVGSVGElement;
+  private previewBtn?: HTMLButtonElement;
   /** Live product photo with the personalization (zone mode, when available). */
   private live: { img: HTMLImageElement; status: HTMLElement; src: string; timer?: number; seq: number } | null = null;
   private tabs!: HTMLDivElement;
@@ -283,6 +284,7 @@ export class Customizer {
     const actions = el("div", { class: "tt-actions" });
     const previewBtn = withIcon(el("button", { type: "button", class: "tt-btn tt-btn--secondary tt-btn--small" }), "eye", this.t("preview", "Preview"));
     previewBtn.addEventListener("click", () => this.openPreview());
+    this.previewBtn = previewBtn;
     actions.appendChild(previewBtn);
 
     const saveBtn = withIcon(el("button", { type: "button", class: "tt-btn tt-btn--secondary tt-btn--small" }), "save", this.t("save", "Save design"));
@@ -491,6 +493,8 @@ export class Customizer {
   private async setupLiveStage() {
     const { available } = await this.realistic();
     if (!available || this.live) return;
+    // The stage itself is the realistic preview, so the Preview button goes.
+    if (this.previewBtn) this.previewBtn.hidden = true;
     const img = el("img", { class: "tt-stage__live", alt: this.t("mockup_live_alt", "Your mug with your personalization"), decoding: "async" });
     const status = el("p", { class: "tt-stage__updating", role: "status", "aria-live": "polite" });
     this.stage.append(img, status);
