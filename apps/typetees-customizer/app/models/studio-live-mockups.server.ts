@@ -254,6 +254,28 @@ export interface LiveMockupRequest {
   /** Image index (0 = personalized side). */
   index: number;
   fields: Record<string, string>;
+  /**
+   * Live stage while the shopper types: blank or invalid values are left out
+   * (that zone shows empty) instead of failing the request.
+   */
+  draft?: boolean;
+}
+
+/** Zones and sample for a draft render: nothing required, invalid values dropped. */
+export function draftSample(zones: PersonalizationZone[], areas: PrintArea[], fields: Record<string, string>) {
+  const relaxed = zones.map((z) => ({ ...z, required: false }));
+  const kept: Record<string, string> = {};
+  for (const z of relaxed) {
+    const v = fields[z.id];
+    if (typeof v !== "string" || !v.trim()) continue;
+    try {
+      sampleLayers([z], areas, { [z.id]: v });
+      kept[z.id] = v;
+    } catch {
+      // invalid value: this zone stays empty in the draft
+    }
+  }
+  return { zones: relaxed, sample: sampleLayers(relaxed, areas, kept).fields };
 }
 
 export async function renderLiveMockup(req: LiveMockupRequest): Promise<{ image: Buffer; mimeType: string; etag: string }> {
@@ -264,8 +286,10 @@ export async function renderLiveMockup(req: LiveMockupRequest): Promise<{ image:
 
   // Same rules as saving a design; normalized values hash equally.
   let sample: Record<string, string>;
+  let zones = ctx.zones;
   try {
-    sample = sampleLayers(ctx.zones, ctx.areas, req.fields).fields;
+    if (req.draft) ({ zones, sample } = draftSample(ctx.zones, ctx.areas, req.fields));
+    else sample = sampleLayers(ctx.zones, ctx.areas, req.fields).fields;
   } catch (err) {
     const errors = (err as { errors?: Record<string, string> }).errors ?? {};
     throw new LiveMockupError(422, "Check your personalization.", { error: "invalid", errors });
@@ -277,7 +301,7 @@ export async function renderLiveMockup(req: LiveMockupRequest): Promise<{ image:
   const image = await remember(images, key, async () => {
     const masterKey = sha256(canonicalJson({ ctx: ctx.key, sample }));
     const masters = await remember(personalized, masterKey, () =>
-      withSlot(() => personalizeMasters({ areas: ctx.areas, zones: ctx.zones, dpi: ctx.dpi, masters: ctx.masters, sample })),
+      withSlot(() => personalizeMasters({ areas: ctx.areas, zones, dpi: ctx.dpi, masters: ctx.masters, sample })),
     );
     return withSlot(async () => {
       const result = await renderMockup({ loaded: ctx.loaded, printAreas: ctx.printAreas, masters, sideKey: side.sideKey, colours });

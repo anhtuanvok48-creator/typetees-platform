@@ -115,6 +115,8 @@ export class Customizer {
   private stage!: HTMLDivElement;
   private mockup!: HTMLImageElement;
   private overlay!: SVGSVGElement;
+  /** Live product photo with the personalization (zone mode, when available). */
+  private live: { img: HTMLImageElement; status: HTMLElement; toggle: HTMLButtonElement; src: string; timer?: number; seq: number } | null = null;
   private tabs!: HTMLDivElement;
   private layerList!: HTMLUListElement;
   private props!: HTMLDivElement;
@@ -241,6 +243,7 @@ export class Customizer {
     this.overlay.setAttribute("role", "img");
     this.stage.append(this.mockup, this.overlay);
     stageCol.appendChild(this.stage);
+    if (this.zoneMode) void this.setupLiveStage();
     if (!this.zoneMode) stageCol.appendChild(el("p", { class: "tt-stage__hint" }, this.t("drag_hint", "Drag to move. Select a layer to edit it.")));
     r.appendChild(stageCol);
     if (!this.zoneMode) this.bindDrag();
@@ -439,6 +442,7 @@ export class Customizer {
   private renderStage() {
     const area = this.area;
     if (!area) return;
+    this.scheduleLive();
     const url = this.mockupUrl(area);
     const src = shopifyImage(url, 1200);
     if (src && this.mockup.getAttribute("src") !== src) {
@@ -477,6 +481,60 @@ export class Customizer {
         // getBBox fails while hidden; selection outline is cosmetic.
       }
     }
+  }
+
+  /**
+   * Zone mode: show the product photo, turned to the personalized side, in
+   * place of the flat wrap. It re-renders on the server shortly after the
+   * shopper stops typing; the flat preview stays until the first photo loads.
+   */
+  private async setupLiveStage() {
+    const { available } = await this.realistic();
+    if (!available || this.live) return;
+    const img = el("img", { class: "tt-stage__live", alt: this.t("mockup_live_alt", "Your mug with your personalization"), decoding: "async" });
+    const status = el("p", { class: "tt-stage__updating", role: "status", "aria-live": "polite" });
+    const toggle = el("button", { type: "button", class: "tt-btn tt-btn--secondary tt-btn--small tt-stage__toggle", "aria-pressed": "false" }, this.t("show_flat", "Show flat design"));
+    toggle.hidden = true;
+    toggle.addEventListener("click", () => {
+      const flat = !this.stage.classList.contains("is-flat");
+      this.stage.classList.toggle("is-flat", flat);
+      toggle.setAttribute("aria-pressed", String(flat));
+      toggle.textContent = flat ? this.t("show_photo", "Show on mug") : this.t("show_flat", "Show flat design");
+    });
+    this.stage.append(img, status);
+    this.stage.insertAdjacentElement("afterend", toggle);
+    this.live = { img, status, toggle, src: "", seq: 0 };
+    this.scheduleLive(0);
+  }
+
+  private scheduleLive(delay = 650) {
+    const live = this.live;
+    if (!live) return;
+    window.clearTimeout(live.timer);
+    live.timer = window.setTimeout(() => {
+      const url = `${this.realisticUrl(0)}&draft=1`;
+      if (url === live.src) return;
+      const seq = ++live.seq;
+      live.status.textContent = this.t("mockup_updating", "Updating preview…");
+      this.stage.classList.add("is-updating");
+      const next = new Image();
+      next.decoding = "async";
+      next.onload = () => {
+        if (seq !== live.seq) return;
+        live.img.src = url;
+        live.src = url;
+        this.stage.classList.add("is-live");
+        this.stage.classList.remove("is-updating");
+        live.status.textContent = "";
+        live.toggle.hidden = false;
+      };
+      next.onerror = () => {
+        if (seq !== live.seq) return;
+        this.stage.classList.remove("is-updating");
+        live.status.textContent = "";
+      };
+      next.src = url;
+    }, delay);
   }
 
   private renderLayerList() {

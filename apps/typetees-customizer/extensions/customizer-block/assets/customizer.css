@@ -509,6 +509,25 @@
   pointer-events: none;
   filter: drop-shadow(0 0 1.5px #111318);
 }
+/* Live product photo (zone mode): replaces the flat wrap once loaded. */
+.tt-stage__live { display: none; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
+.tt-stage.is-live:not(.is-flat) .tt-stage__live { display: block; }
+.tt-stage.is-live:not(.is-flat) .tt-stage__photo, .tt-stage.is-live:not(.is-flat) .tt-stage__print { display: none; }
+.tt-stage__updating {
+  position: absolute;
+  right: var(--tt-space-2);
+  bottom: var(--tt-space-2);
+  margin: 0;
+  padding: var(--tt-space-1) var(--tt-space-3);
+  border-radius: var(--tt-radius-pill);
+  background: var(--tt-color-white);
+  color: var(--tt-color-ink);
+  font-size: var(--tt-text-sm);
+  font-weight: var(--tt-font-weight-bold);
+}
+.tt-stage__updating:empty { display: none; }
+.tt-stage.is-updating .tt-stage__live { opacity: 0.85; }
+.tt-stage__toggle { justify-self: start; }
 .tt-stage__hint { margin: 0; font-size: var(--tt-text-sm); color: var(--tt-color-ink-soft); }
 
 /* ---------- Tools ---------- */

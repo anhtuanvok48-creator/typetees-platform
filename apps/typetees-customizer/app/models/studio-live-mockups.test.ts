@@ -175,3 +175,16 @@ describe("realistic mockup preview", () => {
     expect(orderSides(view, [area], [right]).map((s) => s.sideKey)).toEqual(["right-panel", "left-panel"]);
   });
 });
+
+describe("live stage drafts", () => {
+  it("renders blank or invalid values as empty zones instead of failing", async () => {
+    await studioProduct();
+    const empty = await render({ fields: {}, draft: true });
+    const bad = await render({ fields: { name: "😀" }, draft: true });
+    expect(bad.etag).toBe(empty.etag);
+    const named = await render({ fields: { name: "maya" }, draft: true });
+    expect(named.etag).not.toBe(empty.etag);
+    // Same normalized sample as a full render.
+    expect((await render({ fields: { name: "MAYA" } })).image.equals(named.image)).toBe(true);
+  });
+});
