@@ -257,6 +257,27 @@
 .tt-dialog__item { margin: 0; border: 1.5px solid var(--tt-color-line); border-radius: var(--tt-radius-md); background: var(--tt-color-surface); overflow: hidden; }
 .tt-dialog__item svg { display: block; width: 100%; height: auto; }
 .tt-dialog__item figcaption { padding: var(--tt-space-2) var(--tt-space-3); font-weight: var(--tt-font-weight-bold); border-top: 1.5px solid var(--tt-color-line); background: var(--tt-color-white); }
+.tt-dialog__body { display: grid; gap: var(--tt-space-4); }
+.tt-dialog__body [hidden] { display: none; }
+.tt-dialog__tabs { flex-wrap: wrap; }
+.tt-photo { position: relative; }
+.tt-photo__img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; background: var(--tt-color-surface); }
+.tt-photo.is-loading .tt-photo__img, .tt-photo.is-error .tt-photo__img { visibility: hidden; }
+.tt-photo__status:empty { display: none; }
+.tt-photo__status {
+  position: absolute;
+  inset: 0 0 auto 0;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--tt-space-4);
+  text-align: center;
+  font-size: var(--tt-text-sm);
+  color: var(--tt-color-ink-soft);
+}
+.tt-photo.is-loading .tt-photo__status { animation: tt-pulse 1.4s ease-in-out infinite; }
+@keyframes tt-pulse { 50% { opacity: 0.45; } }
 .tt-saved { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--tt-space-2); }
 .tt-saved li { display: flex; align-items: center; justify-content: space-between; gap: var(--tt-space-3); padding: var(--tt-space-2) 0; border-bottom: 1px solid var(--tt-color-line); }
 .tt-saved small { color: var(--tt-color-ink-soft); white-space: nowrap; }
@@ -268,6 +289,7 @@
   .tt-actions .tt-btn { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .tt-photo.is-loading .tt-photo__status { animation: none; }
   .tt-stage__photo, .tt-tool, .tt-layer { transition: none; }
 }
 

@@ -87,7 +87,7 @@ const VERSION_INCLUDE = {
 
 type LoadedVersion = Prisma.ArtworkVersionGetPayload<{ include: typeof VERSION_INCLUDE }>;
 
-async function lockedSources(shop: string, artworkVersionId: string, mockupTemplateId: string) {
+export async function lockedSources(shop: string, artworkVersionId: string, mockupTemplateId: string) {
   const version = await db.artworkVersion.findFirst({ where: { id: artworkVersionId, artwork: { shop } }, include: VERSION_INCLUDE });
   if (!version) throw new MockupRequestError("Artwork version not found.");
   if (!version.lockedAt || version.status !== "approved") throw new MockupRequestError("The artwork version must be approved (locked).");
@@ -109,7 +109,7 @@ async function lockedSources(shop: string, artworkVersionId: string, mockupTempl
   return { version, template };
 }
 
-function printSetup(version: LoadedVersion) {
+export function printSetup(version: LoadedVersion) {
   const base = version.productBase;
   const profile = version.customizationProfile;
   // Areas and zones exactly as the customizer would use them (no artwork refs needed here).
@@ -126,12 +126,12 @@ function printSetup(version: LoadedVersion) {
   return { compiled, printAreas, masters };
 }
 
-function parseStoredView(row: { key: string; config: unknown; configSha256: string }): MockupViewConfig {
+export function parseStoredView(row: { key: string; config: unknown; configSha256: string }): MockupViewConfig {
   if (viewConfigSha256(row.config) !== row.configSha256) throw new MockupRequestError(`View ${row.key}: config doesn't match its checksum.`);
   return parseMockupView(row.config);
 }
 
-function effectiveColours(view: MockupViewConfig, variantColours: unknown) {
+export function effectiveColours(view: MockupViewConfig, variantColours: unknown) {
   const given = variantColours && typeof variantColours === "object" ? (variantColours as Record<string, unknown>) : {};
   const out: Record<string, string> = {};
   for (const f of view.colourFills) {
@@ -297,7 +297,7 @@ async function claim(id: string, now: Date) {
   return (await db.generatedMockup.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } })).updatedAt;
 }
 
-async function readVerified(file: { id: string; storageKey: string; sha256: string }, what: string) {
+export async function readVerified(file: { id: string; storageKey: string; sha256: string }, what: string) {
   const bytes = await readFileBytes(file);
   if (!bytes) throw new Error(`${what} is missing from storage`);
   if (sha256(bytes) !== file.sha256) throw new Error(`${what} checksum mismatch`);

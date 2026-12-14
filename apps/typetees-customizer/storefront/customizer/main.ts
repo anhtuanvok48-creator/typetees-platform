@@ -837,14 +837,29 @@ export class Customizer {
   // Preview
   // -------------------------------------------------------------------------
 
-  private openPreview() {
-    const d = this.dialog;
-    d.innerHTML = "";
-    const close = el("button", { type: "button", class: "tt-dialog__close tt-icon-btn", "aria-label": this.t("close", "Close") });
-    close.appendChild(icon("close"));
-    close.addEventListener("click", () => d.close());
-    d.appendChild(close);
-    d.appendChild(el("h2", { class: "tt-dialog__title" }, this.t("preview_title", "Your design")));
+  /** Whether the app can draw this product's personalization on a real product photo. */
+  private realisticInfo?: Promise<{ available: boolean; images: number }>;
+
+  private realistic() {
+    const none = { available: false, images: 0 };
+    if (!this.zoneMode) return Promise.resolve(none);
+    this.realisticInfo ??= fetch(`${this.opts.proxyBase}/mockups?productId=${encodeURIComponent(this.opts.productId)}&info=1`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    })
+      .then((r) => (r.ok ? (r.json() as Promise<{ available: boolean; images: number }>) : none))
+      .then((v) => (v && v.available && v.images > 0 ? { available: true, images: Math.min(v.images, 4) } : none))
+      .catch(() => none);
+    return this.realisticInfo;
+  }
+
+  private realisticUrl(index: number) {
+    const q = new URLSearchParams({ productId: this.opts.productId, variantId: this.variantId, i: String(index) });
+    for (const [k, v] of Object.entries(this.doc.fields ?? {})) if (v) q.set(`f.${k}`, v);
+    return `${this.opts.proxyBase}/mockups?${q.toString()}`;
+  }
+
+  private designPreviewGrid() {
     const grid = el("div", { class: "tt-dialog__grid" });
     for (const area of this.config.areas) {
       const layers = this.layers(area.id);
@@ -862,12 +877,99 @@ export class Customizer {
       grid.appendChild(fig);
     }
     if (!grid.childElementCount) grid.appendChild(el("p", {}, this.emptyHint()));
-    d.appendChild(grid);
+    return grid;
+  }
+
+  private realisticGrid(images: number) {
+    const grid = el("div", { class: "tt-dialog__grid tt-dialog__grid--photos" });
+    const captions = [this.t("mockup_personalized", "Your personalization"), this.t("mockup_other_side", "Other side")];
+    for (let i = 0; i < images; i++) {
+      const fig = el("figure", { class: "tt-dialog__item tt-photo is-loading" });
+      const status = el("p", { class: "tt-photo__status", role: "status" }, this.t("mockup_loading", "Creating your preview…"));
+      const img = el("img", { class: "tt-photo__img", alt: `${captions[i] ?? ""}: ${this.t("mockup_alt", "product photo preview")}`, decoding: "async" });
+      img.addEventListener("load", () => {
+        fig.classList.remove("is-loading");
+        status.textContent = "";
+      });
+      img.addEventListener("error", async () => {
+        fig.classList.remove("is-loading");
+        fig.classList.add("is-error");
+        let message = this.t("mockup_error", "The photo preview isn't available right now. The design preview shows exactly what will print.");
+        try {
+          const res = await fetch(img.src, { credentials: "same-origin", headers: { Accept: "application/json" } });
+          const body = (await res.json()) as { error?: string; errors?: Record<string, string> };
+          if (res.status === 422) message = Object.values(body.errors ?? {})[0] ?? this.t("mockup_fill", "Fill in your personalization to see it on the product.");
+          else if (res.status === 429 || res.status === 503) message = this.t("mockup_busy", "Lots of previews right now. Try again in a moment.");
+        } catch {
+          // keep the generic message
+        }
+        status.textContent = message;
+      });
+      img.src = this.realisticUrl(i);
+      fig.append(img, status);
+      if (captions[i]) fig.appendChild(el("figcaption", {}, captions[i]));
+      grid.appendChild(fig);
+    }
+    return grid;
+  }
+
+  private openPreview() {
+    const d = this.dialog;
+    d.innerHTML = "";
+    const close = el("button", { type: "button", class: "tt-dialog__close tt-icon-btn", "aria-label": this.t("close", "Close") });
+    close.appendChild(icon("close"));
+    close.addEventListener("click", () => d.close());
+    d.appendChild(close);
+    d.appendChild(el("h2", { class: "tt-dialog__title" }, this.t("preview_title", "Preview your personalization")));
+    const design = this.designPreviewGrid();
+    const body = el("div", { class: "tt-dialog__body" });
+    body.appendChild(design);
+    d.appendChild(body);
     if (typeof d.showModal === "function") d.showModal();
     else d.setAttribute("open", "");
     d.addEventListener("click", (e) => {
       if (e.target === d) d.close();
     }, { once: true });
+
+    // Realistic Mockup Preview: only when the app has a product photo template for it.
+    void this.realistic().then(({ available, images }) => {
+      if (!available || !d.open || !d.contains(body)) return;
+      const uid = `ttpv${Math.random().toString(36).slice(2, 8)}`;
+      const tabs = el("div", { class: "tt-tabs tt-area-tabs tt-dialog__tabs", role: "tablist", "aria-label": this.t("preview_modes", "Preview type") });
+      const photos = this.realisticGrid(images);
+      const panels = [
+        { label: this.t("mockup_tab", "Realistic Mockup Preview"), node: photos },
+        { label: this.t("design_tab", "Design Preview"), node: design },
+      ];
+      const buttons = panels.map((p, i) => {
+        p.node.id = `${uid}-panel-${i}`;
+        p.node.setAttribute("role", "tabpanel");
+        p.node.setAttribute("aria-labelledby", `${uid}-tab-${i}`);
+        const b = el("button", { type: "button", role: "tab", class: "tt-tab", id: `${uid}-tab-${i}`, "aria-controls": p.node.id }, p.label);
+        return b;
+      });
+      const select = (i: number, focus = false) => {
+        buttons.forEach((b, j) => {
+          b.setAttribute("aria-selected", String(i === j));
+          b.tabIndex = i === j ? 0 : -1;
+          panels[j].node.hidden = i !== j;
+        });
+        if (focus) buttons[i].focus();
+      };
+      buttons.forEach((b, i) => {
+        b.addEventListener("click", () => select(i));
+        b.addEventListener("keydown", (e) => {
+          const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!step) return;
+          e.preventDefault();
+          select((i + step + buttons.length) % buttons.length, true);
+        });
+        tabs.appendChild(b);
+      });
+      body.prepend(tabs);
+      body.appendChild(photos);
+      select(0);
+    });
   }
 
   // -------------------------------------------------------------------------
