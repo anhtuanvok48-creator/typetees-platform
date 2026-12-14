@@ -63,6 +63,8 @@ export function setupHarness() {
     // are purged first, the way shop/redact does it.
     await h.client.$transaction([
       h.client.$executeRaw`SELECT set_config('typetees.studio_purge', 'on', true)`,
+      h.client.applicationEvent.deleteMany(),
+      h.client.productApplication.deleteMany(),
       h.client.generatedMockup.deleteMany(),
       h.client.customizerTemplate.updateMany({ data: { artworkVersionId: null } }),
       h.client.artwork.deleteMany(),

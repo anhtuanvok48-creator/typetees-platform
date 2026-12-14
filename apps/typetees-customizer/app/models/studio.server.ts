@@ -16,13 +16,16 @@ import { compileTemplateConfig } from "../studio/compile";
 export async function deleteStudioDataForShop(shop: string) {
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('typetees.studio_purge', 'on', true)`;
+    // Milestone 6 application history first (it references artworks, versions and files).
+    await tx.applicationEvent.deleteMany({ where: { shop } });
+    const applications = await tx.productApplication.deleteMany({ where: { shop } });
     const mockups = await tx.generatedMockup.deleteMany({ where: { shop } });
     await tx.customizerTemplate.updateMany({ where: { shop, artworkVersionId: { not: null } }, data: { artworkVersionId: null } });
     const artworks = await tx.artwork.deleteMany({ where: { shop } });
     const mockupTemplates = await tx.mockupTemplate.deleteMany({ where: { shop } });
     const profiles = await tx.customizationProfile.deleteMany({ where: { shop } });
     const bases = await tx.productBase.deleteMany({ where: { shop } });
-    return { mockups: mockups.count, artworks: artworks.count, mockupTemplates: mockupTemplates.count, profiles: profiles.count, bases: bases.count };
+    return { applications: applications.count, mockups: mockups.count, artworks: artworks.count, mockupTemplates: mockupTemplates.count, profiles: profiles.count, bases: bases.count };
   });
 }
 

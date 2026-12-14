@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { redirect, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router";
+import { data, redirect, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
@@ -21,6 +21,7 @@ import {
   upsertTemplate,
 } from "../models/templates.server";
 import { log } from "../services/logger.server";
+import { studioManagedReason } from "../models/studio-application-ops.server";
 
 interface ProductImage {
   url: string;
@@ -52,7 +53,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     log.warn("admin.product_images_failed", { shop: session.shop, err });
   }
 
+  const managed = await studioManagedReason(session.shop, template);
   return {
+    managed,
     template: {
       id: template.id,
       productId: template.productId,
@@ -70,6 +73,11 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   const template = await getTemplate(session.shop, params.id ?? "");
   if (!template) throw new Response("Template not found", { status: 404 });
   const form = await request.formData();
+
+  // Typetees Studio owns this template (design §5.2): refuse save and delete
+  // server-side, whatever the client sends.
+  const managed = await studioManagedReason(session.shop, template);
+  if (managed) return data({ errors: { form: managed.reason } as Record<string, string>, saved: false }, { status: 403 });
 
   if (form.get("intent") === "delete") {
     try {
@@ -226,7 +234,7 @@ function AreaEditor({
 }
 
 export default function TemplateEditor() {
-  const { template, images, fonts, productExists } = useLoaderData<typeof loader>();
+  const { template, images, fonts, productExists, managed } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const submit = useSubmit();
@@ -281,12 +289,19 @@ export default function TemplateEditor() {
       <s-link slot="breadcrumb-actions" href="/app/templates">
         Customizable products
       </s-link>
-      <s-button slot="primary-action" variant="primary" onClick={save} {...(saving ? { loading: true } : {})}>
+      <s-button slot="primary-action" variant="primary" onClick={save} {...(saving ? { loading: true } : {})} {...(managed ? { disabled: true } : {})}>
         Save
       </s-button>
-      <s-button slot="secondary-actions" tone="critical" onClick={remove}>
+      <s-button slot="secondary-actions" tone="critical" onClick={remove} {...(managed ? { disabled: true } : {})}>
         Remove customizer
       </s-button>
+
+      {managed && (
+        <s-banner tone="info" heading="Managed by Typetees Studio">
+          {managed.reason}{" "}
+          {managed.applicationId && <s-link href={`/app/studio/applications/${managed.applicationId}`}>Open in Studio</s-link>}
+        </s-banner>
+      )}
 
       {!productExists && (
         <s-banner tone="warning" heading="This product was deleted in Shopify">

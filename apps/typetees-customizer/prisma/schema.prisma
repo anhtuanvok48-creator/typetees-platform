@@ -38,22 +38,24 @@ model Session {
 // (see app/customizer/schema.ts); it is also mirrored to the product's
 // $app:customizer metafield for the storefront.
 model CustomizerTemplate {
-  id               String          @id @default(cuid())
-  shop             String
-  productId        String // Admin GraphQL GID, e.g. gid://shopify/Product/123
-  productTitle     String
-  productHandle    String          @default("")
-  enabled          Boolean         @default(true)
-  config           String          @default("{}")
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-  designs          Design[]
+  id                  String               @id @default(cuid())
+  shop                String
+  productId           String // Admin GraphQL GID, e.g. gid://shopify/Product/123
+  productTitle        String
+  productHandle       String               @default("")
+  enabled             Boolean              @default(true)
+  config              String               @default("{}")
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  designs             Design[]
   // Typetees Studio (all nullable; manual templates leave them empty).
   // The approved artwork version this runtime config was compiled from.
-  artworkVersionId String?
-  artworkVersion   ArtworkVersion? @relation(fields: [artworkVersionId], references: [id], onDelete: Restrict)
+  artworkVersionId    String?
+  artworkVersion      ArtworkVersion?      @relation(fields: [artworkVersionId], references: [id], onDelete: Restrict)
   // Shopify variant GID -> ProductBaseVariant.id, for order snapshots.
-  studioVariantMap Json?
+  studioVariantMap    Json?
+  // Milestone 6: Studio applications that manage (or managed) this product.
+  productApplications ProductApplication[]
 
   @@unique([shop, productId])
   @@index([artworkVersionId])
@@ -124,6 +126,8 @@ model StoredFile {
   mockupViewAssets    MockupViewAsset[]
   artworkLayers       ArtworkLayer[]
   generatedMockups    GeneratedMockup[]
+  // Milestone 6: adoption backups (kind studio_shopify_backup).
+  applicationBackups  ProductApplication[]
 
   @@index([shop, kind])
   @@index([designId])
@@ -258,7 +262,8 @@ model MockupTemplate {
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
-  views MockupTemplateView[]
+  views        MockupTemplateView[]
+  applications ProductApplication[]
 
   @@unique([shop, key, version])
   @@index([productBaseId])
@@ -310,7 +315,8 @@ model Artwork {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  versions ArtworkVersion[]
+  versions     ArtworkVersion[]
+  applications ProductApplication[]
 
   @@unique([shop, key])
 }
@@ -335,9 +341,12 @@ model ArtworkVersion {
   createdAt              DateTime              @default(now())
   updatedAt              DateTime              @updatedAt
 
-  layers              ArtworkLayer[]
-  generatedMockups    GeneratedMockup[]
-  customizerTemplates CustomizerTemplate[]
+  layers               ArtworkLayer[]
+  generatedMockups     GeneratedMockup[]
+  customizerTemplates  CustomizerTemplate[]
+  currentApplications  ProductApplication[] @relation("ApplicationCurrentVersion")
+  previousApplications ProductApplication[] @relation("ApplicationPreviousVersion")
+  preparedApplications ProductApplication[] @relation("ApplicationPreparedVersion")
 
   @@unique([artworkId, version])
   @@index([productBaseId])
@@ -458,4 +467,103 @@ model TemplateSnapshot {
   designs Design[]
 
   @@unique([shop, sha256])
+}
+
+// ---------------------------------------------------------------------------
+// Milestone 6: applying Studio artwork to Shopify products.
+// See docs/typetees-studio/MILESTONE_6_TECHNICAL_DESIGN.md.
+// ---------------------------------------------------------------------------
+
+// One Shopify product managed by Studio for one (artwork, product base key).
+// mode: created (Studio made the DRAFT product) | adopted (existing product).
+// status: draft | prepared | applying | applied | failed | conflict, and the
+// terminal states deleted | detached | discarded (CHECK constraint in SQL).
+// activeKey / activeProductId are set while the application is not terminal,
+// so (shop, artwork, base) and (shop, product) are unique among live rows only.
+// Rows are never deleted (trigger), except by the shop purge.
+model ProductApplication {
+  id                     String              @id @default(cuid())
+  shop                   String
+  artworkId              String
+  artwork                Artwork             @relation(fields: [artworkId], references: [id], onDelete: Restrict)
+  productBaseKey         String
+  mode                   String
+  status                 String              @default("draft")
+  activeKey              String?
+  activeProductId        String?
+  shopifyProductId       String?
+  shopifyHandle          String?
+  templateId             String?
+  template               CustomizerTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  currentVersionId       String?
+  currentVersion         ArtworkVersion?     @relation("ApplicationCurrentVersion", fields: [currentVersionId], references: [id], onDelete: Restrict)
+  previousVersionId      String?
+  previousVersion        ArtworkVersion?     @relation("ApplicationPreviousVersion", fields: [previousVersionId], references: [id], onDelete: Restrict)
+  preparedVersionId      String?
+  preparedVersion        ArtworkVersion?     @relation("ApplicationPreparedVersion", fields: [preparedVersionId], references: [id], onDelete: Restrict)
+  mockupTemplateId       String?
+  mockupTemplate         MockupTemplate?     @relation(fields: [mockupTemplateId], references: [id], onDelete: Restrict)
+  // { variantKeys, viewKeys, sample, title, price, ... } chosen in the admin.
+  selection              Json                @default("{}")
+  // ProductBaseVariant.id -> { variantGid, sku }
+  variantMap             Json                @default("{}")
+  // GeneratedMockup.id -> { mediaGid, sha256, alt }
+  mediaMap               Json                @default("{}")
+  preparedPayload        Json?
+  preparedHash           String?
+  lastAppliedHash        String?
+  lastShopifyUpdatedAt   DateTime?
+  lastShopifyFingerprint String?
+  adoptionBackupFileId   String?
+  adoptionBackupFile     StoredFile?         @relation(fields: [adoptionBackupFileId], references: [id], onDelete: Restrict)
+  jobId                  String?
+  lastError              String?
+  appliedAt              DateTime?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  events ApplicationEvent[]
+
+  @@unique([shop, activeKey])
+  @@unique([shop, activeProductId])
+  @@index([shop, status])
+  @@index([shop, shopifyProductId])
+  @@index([artworkId])
+  @@index([templateId])
+  @@index([currentVersionId])
+  @@index([previousVersionId])
+  @@index([preparedVersionId])
+  @@index([mockupTemplateId])
+  @@index([adoptionBackupFileId])
+}
+
+// Append-only history of an application (UPDATE/DELETE blocked by a trigger,
+// except the shop purge). Never holds tokens, signed URLs or staged-upload
+// credentials (redacted before insert). dedupeKey makes webhook deliveries and
+// job steps idempotent.
+model ApplicationEvent {
+  id                  String             @id @default(cuid())
+  shop                String
+  applicationId       String
+  application         ProductApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  action              String
+  step                String?
+  result              String // ok | failed | skipped | conflict | info
+  actor               Json               @default("{}")
+  artworkId           String?
+  artworkVersionId    String?
+  artworkVersion      Int?
+  productBaseId       String?
+  mockupTemplateId    String?
+  shopifyProductId    String?
+  payloadHash         String?
+  previousPayloadHash String?
+  error               Json?
+  details             Json               @default("{}")
+  durationMs          Int?
+  dedupeKey           String?            @unique
+  createdAt           DateTime           @default(now())
+
+  @@index([applicationId, createdAt])
+  @@index([shop, action])
 }

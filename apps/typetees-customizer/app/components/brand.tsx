@@ -66,6 +66,17 @@ const STUDIO_STATUS: Record<string, { tone: string; label: string }> = {
   rendering: { tone: "info", label: "Rendering" },
   done: { tone: "success", label: "Done" },
   failed: { tone: "error", label: "Failed" },
+  // Milestone 6 applications (ProductApplication.status)
+  prepared: { tone: "info", label: "Prepared" },
+  applying: { tone: "info", label: "Applying" },
+  applied: { tone: "success", label: "Applied" },
+  conflict: { tone: "warning", label: "Conflict" },
+  deleted: { tone: "ink", label: "Deleted" },
+  detached: { tone: "ink", label: "Detached" },
+  discarded: { tone: "ink", label: "Discarded" },
+  // Application modes
+  created: { tone: "cobalt", label: "Created" },
+  adopted: { tone: "lime", label: "Adopted" },
 };
 
 export function StudioBadge({ status, locked }: { status: string; locked?: boolean }) {

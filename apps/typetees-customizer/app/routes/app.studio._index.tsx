@@ -58,6 +58,9 @@ export default function StudioOverview() {
     <s-page heading="Studio">
       <div className="tt-admin">
         <BrandHeader eyebrow="Typetees Studio · dev" title="Studio" text="Product bases, artworks and mockup templates. Approve an artwork, then render its mockups in the background.">
+          <Link className="tt-btn tt-btn--secondary" to="/app/studio/applications">
+            Applications
+          </Link>
           <Form method="post">
             <input type="hidden" name="intent" value="import-mug" />
             <button className="tt-btn tt-btn--lime" type="submit" aria-busy={importing ? "true" : undefined} disabled={importing}>

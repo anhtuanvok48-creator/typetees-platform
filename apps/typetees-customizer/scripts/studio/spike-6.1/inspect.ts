@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Phase 6.1 spike script: loosely typed GraphQL read-backs. */
 // Phase 6.1 spike, part 1: READ-ONLY. No mutations in this file.
 // Dev store only (devAdmin reads .shopify/project.json and refuses anything else).
 // Output: JSON to stdout. Never prints the access token.

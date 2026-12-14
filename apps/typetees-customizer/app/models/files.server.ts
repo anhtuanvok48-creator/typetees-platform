@@ -15,9 +15,20 @@ export type FileKind =
   | "studio_artwork"
   | "studio_mockup_asset"
   | "studio_mockup_render"
-  | "studio_production_template";
+  | "studio_production_template"
+  // Milestone 6: private backups of an adopted Shopify product (JSON) and of
+  // its original images. Never public, never printed.
+  | "studio_shopify_backup"
+  | "studio_shopify_backup_image";
 
-export const STUDIO_FILE_KINDS = ["studio_artwork", "studio_mockup_asset", "studio_mockup_render", "studio_production_template"] as const;
+export const STUDIO_FILE_KINDS = [
+  "studio_artwork",
+  "studio_mockup_asset",
+  "studio_mockup_render",
+  "studio_production_template",
+  "studio_shopify_backup",
+  "studio_shopify_backup_image",
+] as const;
 export type StudioFileKind = (typeof STUDIO_FILE_KINDS)[number];
 
 const EXT: Record<string, string> = {
@@ -25,6 +36,8 @@ const EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "application/pdf": "pdf",
   "image/webp": "webp",
+  "image/gif": "gif",
+  "application/json": "json",
   "application/octet-stream": "bin",
 };
 

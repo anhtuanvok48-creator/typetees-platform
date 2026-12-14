@@ -33,7 +33,8 @@
     "launch:dev": "esbuild scripts/product-launch/setup-dev-products.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/setup-dev-products.mjs --log-level=warning && node node_modules/.cache/setup-dev-products.mjs",
     "studio:mockups": "esbuild scripts/studio/render-mockups.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-render-mockups.mjs --log-level=warning && node node_modules/.cache/studio-render-mockups.mjs",
     "studio:job-pilot": "esbuild scripts/studio/mockup-job-pilot.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-job-pilot.mjs --log-level=warning && node node_modules/.cache/studio-job-pilot.mjs",
-    "studio:benchmark": "esbuild scripts/studio/benchmark-mockups.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-benchmark-mockups.mjs --log-level=warning && node node_modules/.cache/studio-benchmark-mockups.mjs"
+    "studio:benchmark": "esbuild scripts/studio/benchmark-mockups.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-benchmark-mockups.mjs --log-level=warning && node node_modules/.cache/studio-benchmark-mockups.mjs",
+    "studio:mug-readiness": "esbuild scripts/studio/m6-mug-readiness.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-mug-readiness.mjs --log-level=warning && node --env-file=.env node_modules/.cache/studio-mug-readiness.mjs"
   },
   "type": "module",
   "engines": {

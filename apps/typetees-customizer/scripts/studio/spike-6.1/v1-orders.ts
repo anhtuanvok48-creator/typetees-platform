@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Phase 6.1 spike script: loosely typed GraphQL read-backs. */
 // Spike V1 (approved by Ryan 2026-12-13): is a back-dated order (processedAt 90 days ago)
 // visible to the app's read_orders token? Dev store only. Exactly one throwaway DRAFT
 // product and one test order, both deleted at the end. Never touches any other record.

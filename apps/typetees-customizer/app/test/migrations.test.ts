@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { describe, expect, it } from "vitest";
+import { migrationSql } from "./test-db";
 
 const DIR = path.resolve(__dirname, "../../prisma/migrations");
 const BASELINE = readFileSync(path.join(DIR, "20261211150000_postgres_baseline/migration.sql"), "utf8");
@@ -89,8 +90,8 @@ describe("studio_foundation migration", () => {
     const pg = await PGlite.create();
     const server = new PGLiteSocketServer({ db: pg, host: "127.0.0.1", port: 0 });
     try {
-      await pg.exec(BASELINE);
-      await pg.exec(UP);
+      // Every migration (later ones included), as `prisma migrate deploy` applies them.
+      for (const sql of migrationSql()) await pg.exec(sql);
       await server.start();
       const url = `postgresql://postgres:postgres@${server.getServerConn()}/postgres?sslmode=disable&connection_limit=1`;
       const bin = path.resolve(__dirname, "../../node_modules/.bin/prisma");

@@ -67,3 +67,12 @@
 .tt-studio__tile figcaption { display: grid; gap: 2px; font-size: var(--tt-text-xs); color: var(--tt-color-ink-soft); }
 .tt-studio__tile figcaption strong { color: var(--tt-color-ink); font-size: var(--tt-text-sm); }
 .tt-studio__tile figcaption .tt-badge { justify-self: start; }
+/* Milestone 6: Studio applications (dev only) */
+.tt-studio__steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--tt-space-2); }
+.tt-studio__steps li { display: grid; gap: 2px; padding: var(--tt-space-2) var(--tt-space-3); border: 1px solid var(--tt-color-line); border-radius: var(--tt-radius-sm); font-size: var(--tt-text-sm); }
+.tt-studio__steps li[data-state="ok"] { border-color: var(--tt-color-success); }
+.tt-studio__steps li[data-state="failed"] { border-color: var(--tt-color-error); }
+.tt-studio__steps li[data-state="started"] { border-color: var(--tt-color-cobalt); }
+.tt-studio__actions { display: flex; flex-wrap: wrap; gap: var(--tt-space-2); align-items: end; }
+.tt-studio__actions form { display: flex; flex-wrap: wrap; gap: var(--tt-space-2); align-items: end; }
+.tt-studio__list { margin: 0; padding-left: 1.2rem; display: grid; gap: var(--tt-space-1); font-size: var(--tt-text-sm); }

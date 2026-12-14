@@ -1,6 +1,6 @@
 # Milestone 6: Applying artwork to Shopify — technical design
 
-Status: **REVISION 4, ready for review.** Revision 2 was approved with conditions C1–C3. Phase 6.1 is done ([report](PHASE_6_1_SPIKE_REPORT.md)). E1–E6 were approved in principle (§10); revision 4 makes the amendments A1–A5 (§11). No code, schema, migration or Shopify data was changed for this revision.
+Status: **REVISION 5 (implementation baseline), 2026-12-14.** Revisions 2–4 and amendments A1–A5 are approved. Revision 5 adds the V1 evidence and the implementation decisions (§12). It does not change any approved decision.
 Base: branch `feat/studio-mockup-engine` at `a7b3257`. Date: 2026-12-13.
 
 **Revision 2** adds Ryan's review requirements R1–R8 (2026-12-13):
@@ -319,7 +319,7 @@ There is no other path to `productSet.files`. A source-scan test (T-GUARD-2) kee
 
 **Path 2, young store without `read_all_orders`** (the store-age rule, E2, tightened by A3):
 1. `shop.createdAt` is read live from Shopify on every check, not cached, and is later than `now − 60 days + 1 day`.
-2. **Window basis is verified (V1, below).** Until V1 is done, Path 2 always returns `unknown`.
+2. **Window basis:** verified by V1 (2026-12-13) for an order created through `orderCreate`. Its visibility follows `createdAt`, not `processedAt` (§12.1). Only `orderCreate` was tested; other import routes are assumed to behave the same, and conditions 3 and 4 are the defence if they don't.
 3. **No imported or back-dated orders are visible:** a full unfiltered scan of all orders (`status:any`, to the last page) finds no order whose `processedAt` or `createdAt` is earlier than `shop.createdAt`, and none older than `now − 59 days`.
 4. **Count agreement:** `ordersCount(limit: null)` is `EXACT` and equals the number of orders the scan returned.
 5. Complete `product_id` search as in Path 1, with zero orders.
@@ -328,7 +328,6 @@ There is no other path to `productSet.files`. A source-scan test (T-GUARD-2) kee
 |---|---|
 | Any order returned for the product | `found` |
 | No `read_all_orders` and the store is older than 59 days | `unknown` |
-| Path 2 while V1 is not done | `unknown` |
 | Any visible order processed or created before `shop.createdAt`, or older than 59 days | `unknown` (evidence of imported or back-dated history) |
 | `ordersCount` not `EXACT`, or different from the scanned count | `unknown` |
 | Any page error, timeout, unrecovered throttle, or a stop with `hasNextPage = true` | `unknown` |
@@ -357,7 +356,7 @@ There is no other path to `productSet.files`. A source-scan test (T-GUARD-2) kee
   - `shop.createdAt = 2026-12-11T04:18:07Z`; `ordersCount = 12 (EXACT)`.
   - The full scan returns #1001–#1012, contiguous, all with `createdAt` ≈ `processedAt` on 2026-12-11/12. The source names are the app ids and `web`, so there are no visible imports.
   - The mug has 0 orders by `product_id`.
-  - Today the result is `unknown`, because V1 is not done.
+  - Revision 5: V1 is done (§12.1), so Path 2 applies; on 2026-12-14 the mug check is expected to be `none` (re-run before any adoption).
 - The evidence (scopes, `shop.createdAt`, the scan summary, counts, pages read, query, timestamp, and whether V1 is done) is stored in the `adopt_check` / `discard_check` event.
 - Adoption and Discard draft run the check **again** immediately before the write.
 
@@ -634,15 +633,15 @@ All Shopify interaction in automated tests goes through a **mocked GraphQL clien
 | T-MEDIA-3 | Adopted append: lost response, then retry re-reads by `[tt:]` tag and appends only the missing images; a duplicate that still appears is recorded as `duplicate_media` and not removed |
 | T-MEDIA-4 | Adopted update v1 → v2: v2 mockups are appended; v1 Studio images and merchant images remain; the result lists the v1 images left on the product |
 | T-MEDIA-5 | Created product: removing a Studio mockup requires the "Permanently delete these Studio images" confirmation; the `files` list still contains every other current image; a post-write check that finds a non-removed id missing records `media_lost` |
-| **T-OH-1** | Store created 30 days ago, no `read_all_orders`, V1 done, clean scan, counts agree, all pages read, 0 orders → `none` |
-| T-OH-2 | With V1 recorded as done: store created 58 days ago → `none`; 59 days + 1 h, i.e. beyond `60 − 1` days → `unknown`. With V1 not done: any store age without `read_all_orders` → `unknown` |
+| **T-OH-1** | Store created 30 days ago, no `read_all_orders`, clean scan, counts agree, all pages read, 0 orders → `none` |
+| T-OH-2 | Store created 58 days ago → `none`; 59 days + 1 h, i.e. beyond `60 − 1` days → `unknown` |
 | T-OH-3 | Store older than 60 days without `read_all_orders` → `unknown` (never `none`), even with 0 orders found |
 | T-OH-4 | With `read_all_orders`, any store age, complete search, 0 orders → `none` |
 | T-OH-5 | A page error, a throttle that isn't recovered, or a stop with `hasNextPage = true` → `unknown` |
 | T-OH-6 | `shop.createdAt` unreadable → `unknown`; it is read live on each check (no cache) |
 | T-OH-7 | Any order found → `found`; adoption and discard refused for both `found` and `unknown` |
-| T-OH-8 | Young store, V1 done: a visible order with `processedAt` before `shop.createdAt` (imported) → `unknown`; an order older than 59 days → `unknown` |
-| T-OH-9 | Young store, V1 done: `ordersCount` `AT_LEAST` or different from the scanned count → `unknown` |
+| T-OH-8 | Young store: a visible order with `processedAt` before `shop.createdAt` (imported) → `unknown`; an order older than 59 days → `unknown` |
+| T-OH-9 | Young store: `ordersCount` `AT_LEAST` or different from the scanned count → `unknown` |
 | T-APPLY-6 | Verification mismatch → `failed: verification` with a diff |
 | **T-REC-1..8** | For each of S1–S8: fail at that step, then retry. Asserts: exactly one product, one set of variants, no duplicate media, one template update, events show the failure and the recovery |
 | T-REC-9 | Lost `productSet` response on create: the retry finds the product by handle and marker and does not create a second |
@@ -793,6 +792,42 @@ Ryan reviewed revision 3. Phase 6.2 still needs his separate explicit approval. 
 **New decision for Ryan: E7.** To unblock mug adoption, approve **either** V1 (one back-dated test order on the dev store, created and deleted, using the existing `write_orders` scope) **or** a request for `read_all_orders` (TOML scope change, dev-app config deploy, store approval). **Recommendation: V1**, because it needs no scope change and tells us whether Path 2 is safe for any young store.
 
 Revision 3 is kept for comparison at `/private/tmp/claude-501/s/937867248365/scratchpad/design-rev3.md` (scratch, not in the repo).
+
+## 12. Revision 5: V1 evidence and implementation decisions (2026-12-14)
+
+### 12.1 Order history Path 2 after V1
+
+- **Evidence (V1, [spike report §6](PHASE_6_1_SPIKE_REPORT.md)):**
+  - test order #1013 was created with `orderCreate`, with `createdAt` = now and `processedAt` = now − 90 days;
+  - it was visible in the unfiltered `orders` scan, in the `product_id:` search and in `ordersCount` (EXACT);
+  - it was then deleted, and the deletion verified.
+  
+  For this order, visibility to `read_orders` follows `createdAt`. **Only `orderCreate` was tested.** Third-party import mechanisms were not.
+- **Path 2 is enabled, with every condition kept:**
+  1. `shop.createdAt`, read live, is later than `now − 59 days`.
+  2. A full unfiltered `status:any` scan is completed to the last page.
+  3. No visible order has `createdAt` **or** `processedAt` earlier than `shop.createdAt`. This is conservative: visible imported history makes the result `unknown`.
+  4. No visible order is older than 59 days, by `createdAt` or `processedAt`.
+  5. `ordersCount(limit: null)` is EXACT and equals the scanned count.
+  6. The `product_id` search runs to the last page with zero hits.
+- Anything incomplete, inconsistent or unreadable gives `unknown`. Stores older than 59 days without `read_all_orders` always give `unknown`.
+- The evidence stored in the event names the rule version (`order-history/v1-createdAt`), so a later change in Shopify behaviour can be traced.
+
+### 12.2 Implementation decisions (no approved decision changed)
+
+| # | Decision | Rationale |
+|---|---|---|
+| I1 | The write guard needs **both** a code constant `STUDIO_DEV_WRITE_SHOPS = ["typetees-development.myshopify.com"]` **and** the env allow-list `STUDIO_SHOPIFY_WRITE_SHOPS`, plus `STUDIO_ENABLED=true`. Known production domains are refused first. | Ryan: "do not rely only on environment labels". |
+| I2 | One Admin client wrapper (`studio/shopify/admin.server.ts`): every Studio GraphQL call goes through it. Mutations are classified by name; any mutation calls the guard; and its logs never contain variables or URLs. | One choke point for the guard and redaction (T-GUARD). |
+| I3 | `ProductApplication.status`: `draft` → `prepared` → `applying` → `applied` \| `failed` \| `conflict`; terminal `deleted`, `detached`, `discarded`. A DB CHECK constraint lists the values. | Status validation in the DB. |
+| I4 | `ApplicationEvent` is append-only through a trigger, with the existing `typetees.studio_purge` flag for shop redaction. `dedupeKey` (unique, nullable) makes webhook deliveries and job steps idempotent. | A5, T-WH-8. |
+| I5 | Job type `apply_artwork`, `dedupeKey = apply:<applicationId>`. The same job handles create, adopt, update and revert: the target version comes from the prepared payload. Data restore and discard run in the request (one short write each), with the same guards and events. | Reuses the queue; one apply path. |
+| I6 | Webhook route files (`webhooks.products.update`, `webhooks.products.delete`) are implemented and tested. **The TOML subscription is prepared but not applied** (C3). Until it is approved, the drift check before every write is the only detection. | C3, E5. |
+| I7 | Mockup upload: staged upload of the private render, then `productUpdate(media:)` append (created and adopted). The creating `productSet` carries no files. | Simpler and safer than A1 allows: one media path, no `files` on any product except confirmed Studio-media removal. |
+| I8 | Studio-media removal on created products (`setCreatedProductFiles`) is implemented in the service and tested, but **not exposed in the UI** in M6. | Not needed for the M6 workflow; it avoids the residual race (§3.9). Recorded as optional. |
+| I9 | Metafield `$app:studio` and `$app:fulfillment` are written without TOML definitions, which 6.1 W7 proved works. The definitions (D9) stay prepared for the same approved TOML change as the webhooks. | C3. |
+| I10 | Actor: the staff id comes from `sessionToken.sub` when present; jobs record the confirming actor. | D7. |
+| I11 | Adopted products: no `variants` key in `productSet` unless a variant field changes (A4). In M6 the UI offers no variant field edits on adopted products, so adoption never sends variants. | A4, E4. |
 
 ## Sources
 

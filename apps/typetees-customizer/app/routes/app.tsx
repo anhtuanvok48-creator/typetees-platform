@@ -24,6 +24,7 @@ export default function App() {
         <s-link href="/app/designs">Designs</s-link>
         <s-link href="/app/queue">Print queue</s-link>
         {studio && <s-link href="/app/studio">Studio</s-link>}
+        {studio && <s-link href="/app/studio/applications">Studio applications</s-link>}
       </s-app-nav>
       <Outlet />
     </AppProvider>

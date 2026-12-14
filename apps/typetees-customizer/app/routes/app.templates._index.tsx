@@ -24,6 +24,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     _count: true,
   });
   const ordered = new Map(counts.map((c) => [c.templateId, c._count]));
+  const managedRows = await db.customizerTemplate.findMany({
+    where: { shop: session.shop, OR: [{ artworkVersionId: { not: null } }, { productApplications: { some: { status: { notIn: ["detached", "deleted", "discarded"] } } } }] },
+    select: { id: true },
+  });
+  const managedIds = new Set(managedRows.map((r) => r.id));
   return {
     templates: templates.map((t) => ({
       id: t.id,
@@ -33,6 +38,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       text: t.config.text.enabled,
       images: t.config.images.enabled,
       orders: ordered.get(t.id) ?? 0,
+      managed: managedIds.has(t.id),
     })),
   };
 };
@@ -46,6 +52,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const existing = await getTemplateByProduct(session.shop, productId);
   if (existing) return redirect(`/app/templates/${existing.id}`);
+  // A product Typetees Studio manages gets its customizer from Studio (§5.2).
+  if (await db.productApplication.findFirst({ where: { shop: session.shop, activeProductId: productId }, select: { id: true } })) {
+    return { error: "This product is managed by Typetees Studio. Set it up in Studio." };
+  }
 
   const response = await admin.graphql(
     `#graphql
@@ -135,6 +145,7 @@ export default function TemplatesIndex() {
                   </s-table-cell>
                   <s-table-cell>
                     <s-badge tone={t.enabled ? "success" : "neutral"}>{t.enabled ? "On" : "Off"}</s-badge>
+                    {t.managed && <s-badge tone="info">Managed by Studio</s-badge>}
                   </s-table-cell>
                   <s-table-cell>{t.areas.join(", ")}</s-table-cell>
                   <s-table-cell>{[t.text && "Text", t.images && "Images"].filter(Boolean).join(" + ")}</s-table-cell>

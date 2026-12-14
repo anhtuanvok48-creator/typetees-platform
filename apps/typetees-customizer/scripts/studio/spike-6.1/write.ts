@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Phase 6.1 spike script: loosely typed GraphQL read-backs. */
 // Phase 6.1 spike, part 2: writes to ONE throwaway DRAFT product on the dev store,
 // created here and deleted at the end. Never touches any other product.
 // Approved by Ryan 2026-12-13 (Phase 6.1 only). Never prints the access token.
@@ -72,7 +73,7 @@ async function stage(gql: Gql, files: { name: string; bytes: Buffer; mime: strin
     const t = r.stagedTargets[i];
     const form = new FormData();
     for (const p of t.parameters) form.append(p.name, p.value);
-    form.append("file", new Blob([files[i].bytes], { type: files[i].mime }), files[i].name);
+    form.append("file", new Blob([new Uint8Array(files[i].bytes)], { type: files[i].mime }), files[i].name);
     const res = await fetch(t.url, { method: "POST", body: form });
     if (!res.ok) throw new Error(`upload ${files[i].name} failed: ${res.status}`);
     urls.push(t.resourceUrl); // staged-upload parameters (credentials) are never logged
