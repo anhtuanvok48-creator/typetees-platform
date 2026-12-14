@@ -1,18 +1,20 @@
 // Typetees Studio artwork (dev only, behind STUDIO_ENABLED): versions, master,
 // approve & lock, render mockups (background job) and the mockup gallery.
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator } from "react-router";
+import { Form, Link, redirect, useActionData, useLoaderData, useNavigation, useRevalidator } from "react-router";
 import { useEffect } from "react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import { BrandHeader, StudioBadge } from "../components/brand";
 import { signedFileUrl } from "../services/signing.server";
-import { approveArtworkVersion, artworkDetail, requireStudio, retryFailedMockups } from "../models/studio-admin.server";
+import { approveArtworkVersion, ArtworkVersionError, artworkDetail, createArtworkVersion, MAX_MASTER_BYTES, requireStudio, retryFailedMockups } from "../models/studio-admin.server";
+import { staffActor } from "../models/studio-applications.server";
 import { MockupRequestError, MockupStorageError, requestMockups } from "../models/studio-mockups.server";
 import { SampleInputError } from "../studio/mockup/personalize.server";
 import type { PersonalizationZone } from "../customizer/schema";
 
 const LINK_TTL = 60 * 60;
+const actorLabel = (a: { staffUserId?: string; staffName?: string }) => `staff ${a.staffName ?? a.staffUserId ?? ""}`.trim();
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   requireStudio();
@@ -38,6 +40,14 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   return {
     artwork: { id: artwork.id, key: artwork.key, title: artwork.title },
     versions: artwork.versions.map((v) => ({ id: v.id, version: v.version, status: v.status, locked: Boolean(v.lockedAt) })),
+    newVersion: latest
+      ? {
+          from: latest.version,
+          next: latest.version + 1,
+          draft: artwork.versions.find((v) => v.status === "draft")?.version ?? null,
+          areas: latest.layers.filter((l) => l.role === "master").map((l) => ({ areaKey: l.areaKey, width: l.file.width, height: l.file.height })),
+        }
+      : null,
     selected: selected
       ? {
           id: selected.id,
@@ -79,13 +89,37 @@ type ActionResult = { ok: boolean; message: string };
 
 export const action = async ({ request, params }: ActionFunctionArgs): Promise<ActionResult> => {
   requireStudio();
-  const { session } = await authenticate.admin(request);
+  const auth = await authenticate.admin(request);
+  const { session } = auth;
   const shop = session.shop;
-  const form = await request.formData();
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_MASTER_BYTES + 1024 * 1024) return { ok: false, message: "The upload is too large." };
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return { ok: false, message: "The upload could not be read. Try again." };
+  }
   const intent = String(form.get("intent") ?? "");
   const versionId = String(form.get("versionId") ?? "");
   const detail = await artworkDetail(shop, params.id ?? "");
-  if (!detail || !detail.artwork.versions.some((v) => v.id === versionId)) return { ok: false, message: "Artwork version not found." };
+  if (!detail) return { ok: false, message: intent === "new-version" ? "Artwork not found." : "Artwork version not found." };
+
+  if (intent === "new-version") {
+    const masters: Record<string, Buffer> = {};
+    for (const [k, v] of form.entries()) {
+      if (k.startsWith("master.") && v instanceof File && v.size > 0) masters[k.slice(7)] = Buffer.from(await v.arrayBuffer());
+    }
+    if (!Object.keys(masters).length) return { ok: false, message: "Choose the new print master (PNG)." };
+    try {
+      const created = await createArtworkVersion(shop, detail.artwork.id, { masters, notes: String(form.get("notes") ?? ""), createdBy: actorLabel(staffActor(auth as never)) });
+      return redirect(`/app/studio/artworks/${detail.artwork.id}?version=${created.id}`) as never;
+    } catch (err) {
+      if (err instanceof ArtworkVersionError) return { ok: false, message: err.message };
+      throw err;
+    }
+  }
+
+  if (!detail.artwork.versions.some((v) => v.id === versionId)) return { ok: false, message: "Artwork version not found." };
 
   try {
     if (intent === "approve") {
@@ -122,7 +156,7 @@ export const action = async ({ request, params }: ActionFunctionArgs): Promise<A
 };
 
 export default function StudioArtwork() {
-  const { artwork, versions, selected, templates, counts, mockups } = useLoaderData<typeof loader>();
+  const { artwork, versions, newVersion, selected, templates, counts, mockups } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const nav = useNavigation();
   const busy = nav.state !== "idle" ? String(nav.formData?.get("intent") ?? "") : "";
@@ -197,6 +231,38 @@ export default function StudioArtwork() {
                 ))}
               </section>
             </div>
+
+            {newVersion && (
+              <section className="tt-card" aria-labelledby="new-version-title">
+                <h2 id="new-version-title" className="tt-admin__section-title">New version</h2>
+                {newVersion.draft ? (
+                  <p className="tt-studio__meta">v{newVersion.draft} is still a draft. Approve it before creating another version.</p>
+                ) : (
+                  <Form method="post" encType="multipart/form-data" className="tt-studio__form">
+                    <input type="hidden" name="intent" value="new-version" />
+                    <p className="tt-studio__meta">
+                      Creates draft v{newVersion.next} from v{newVersion.from}: same product base and personalization, new print master. Nothing changes on Shopify.
+                      Approve it, render its mockups, then use Prepare update on the product&apos;s application.
+                    </p>
+                    {newVersion.areas.map((a) => (
+                      <div className="tt-field" key={a.areaKey}>
+                        <label className="tt-label" htmlFor={`master-${a.areaKey}`}>New {a.areaKey} master (PNG, {a.width}×{a.height} px)</label>
+                        <input className="tt-input" id={`master-${a.areaKey}`} name={`master.${a.areaKey}`} type="file" accept="image/png" required={newVersion.areas.length === 1} />
+                      </div>
+                    ))}
+                    <div className="tt-field">
+                      <label className="tt-label" htmlFor="version-notes">What changed (optional)</label>
+                      <textarea className="tt-input" id="version-notes" name="notes" maxLength={500} rows={2} />
+                    </div>
+                    <div>
+                      <button className="tt-btn" type="submit" disabled={busy === "new-version"} aria-busy={busy === "new-version" ? "true" : undefined}>
+                        Create draft v{newVersion.next}
+                      </button>
+                    </div>
+                  </Form>
+                )}
+              </section>
+            )}
 
             <section className="tt-card" aria-labelledby="render-title">
               <h2 id="render-title" className="tt-admin__section-title">Render mockups</h2>

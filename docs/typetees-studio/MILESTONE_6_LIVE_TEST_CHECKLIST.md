@@ -68,3 +68,25 @@ Add `products/update` and `products/delete` subscriptions to `shopify.app.toml`,
 | Conflict | Mug title edited in Admin → webhook arrived within seconds → Studio status Conflict, banner "Changed in Shopify: title"; nothing written back to Shopify |
 | Accept | Accept → status applied; title restored → Conflict naming only `title` → Accept → applied |
 | Bug found and fixed | First conflict also named `metafield:customizer`. Cause: the audit log redacts URL query strings, so the stored snapshot never matched the live metafield. Snapshots now keep sha256 hashes of the metafields, and Accept records a fresh snapshot. Regression test added; `npm run check` 278/278 |
+
+## Stage 5: update to artwork v2 and revert on the mug (approved by Ryan 2026-12-14, PASSED)
+
+Test artwork v2 = the v1 wrap master with a vertical "V2 TEST" mark between the two panels (dev database and local storage only; derivative made in a scratch folder, no brand asset touched). Approved and locked in Studio; 16 mockups rendered (black, navy).
+
+| Check | Result |
+|---|---|
+| Update to v2 (11:25 local) | Job S1–S8 done, attempt 1; S3 appended 8 new mockups (images 11–18); prices, SKUs, variants, tags, title and the 2 original images unchanged; `studio` marker and fulfillment `areas.wrap.sha256` = v2 master (`11197a40fba1`); Customizer template linked to v2, enabled, 0 designs |
+| Revert to v1 (11:27 local) | Prepared payload hash identical to the original v1 apply (`5ffe23c7…`); job done; S3 appended 0, skipped 8 (v1 mockups were already there); marker, fulfillment sha (`3cbb4a1da5e1`) and template back to v1; previous version = v2 |
+| Webhooks during apply | Studio's own writes were recorded as deferred (no false Conflict) |
+| Known by design | Studio never removes images: the mug now has 18 images; the 8 v2 images (positions 11–18) stay until removed by hand in Shopify admin |
+| UI fix | History showed webhook notes as "Started"; they now show "Noted" |
+
+## Stage 6: storefront, clean-up, restore, new version (PASSED, 2026-12-14)
+
+| Check | Result |
+|---|---|
+| Typetees theme pushed as an unpublished draft ("Typetees (Studio test, do not publish)"); Customizer app block added below the variant picker | Done on the draft theme only; live theme untouched |
+| Customizer on the mug page (theme editor preview): artwork v1, mood + name fields, counter, Preview modal | Pass. Fonts load through the app proxy once the dev tunnel is live (an expired tunnel made `/apps/typetees/fonts/*` fail and the text fell back to a serif font) |
+| Remove the 8 v2 mockups left on the mug after the revert | `productDeleteMedia` on the 8 `[tt:…]` images only; webhook raised a `media` conflict; Accept Shopify changes; 10 images, status applied |
+| Restore on a throwaway DRAFT product (separate test artwork, since one application manages one product per artwork + base) | Adopt added tag `customizable`, 8 mockups and 3 app metafields; Restore put title, handle, status, tags, vendor, type, options, variants, SKUs, prices and metafields back exactly; the 8 Studio images stay (by design); application detached; test product deleted, test artwork archived |
+| New version from the artwork page (upload a PNG master of the same pixel size → draft vN+1, same base and profile) | Route tests cover draft guard, size, format, unchanged file, unknown area and the created version; form visible on the mug artwork |

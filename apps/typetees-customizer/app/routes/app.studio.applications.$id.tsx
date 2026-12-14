@@ -414,7 +414,7 @@ export default function ApplicationDetail() {
                     <td className="tt-studio__meta">{new Date(e.at).toLocaleString()}</td>
                     <td>{e.action}{e.error && <div className="tt-admin__error" title={e.error}>{e.error}</div>}</td>
                     <td>{e.step ?? ""}</td>
-                    <td><StudioBadge status={e.result === "ok" ? "done" : e.result === "info" ? "started" : e.result} /></td>
+                    <td><StudioBadge status={e.result === "ok" ? "done" : e.result === "info" ? (e.step ? "started" : "noted") : e.result} /></td>
                     <td className="tt-studio__meta">{e.actor}</td>
                     <td>{e.version ? `v${e.version}` : ""}</td>
                   </tr>

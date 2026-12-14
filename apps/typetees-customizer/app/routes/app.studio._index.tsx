@@ -50,6 +50,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 export default function StudioOverview() {
   const { bases, artworks, templates } = useLoaderData<typeof loader>();
+  const newArtworkBase = bases.find((b) => b.status === "active" && b.locked);
   const result = useActionData<typeof action>();
   const nav = useNavigation();
   const importing = nav.state !== "idle" && nav.formData?.get("intent") === "import-mug";
@@ -58,6 +59,11 @@ export default function StudioOverview() {
     <s-page heading="Studio">
       <div className="tt-admin">
         <BrandHeader eyebrow="Typetees Studio · dev" title="Studio" text="Product bases, artworks and mockup templates. Approve an artwork, then render its mockups in the background.">
+          {newArtworkBase && (
+            <Link className="tt-btn" to={`/app/studio/bases/${newArtworkBase.id}`}>
+              New artwork
+            </Link>
+          )}
           <Link className="tt-btn tt-btn--secondary" to="/app/studio/applications">
             Applications
           </Link>
@@ -119,9 +125,11 @@ export default function StudioOverview() {
                 {bases.map((b) => (
                   <li key={b.id}>
                     <span>
-                      <strong>{b.name}</strong> <span className="tt-studio__meta">{b.key} v{b.version} · {b.category}</span>
+                      <Link to={`/app/studio/bases/${b.id}`}><strong>{b.name}</strong></Link> <span className="tt-studio__meta">{b.key} v{b.version} · {b.category}</span>
                       <br />
                       <span className="tt-studio__meta">{b.variants.join(", ")} · {b.areas.join("; ")}</span>
+                      <br />
+                      <Link to={`/app/studio/bases/${b.id}`}>Design spec and new artwork</Link>
                     </span>
                     <StudioBadge status={b.status} locked={b.locked} />
                   </li>

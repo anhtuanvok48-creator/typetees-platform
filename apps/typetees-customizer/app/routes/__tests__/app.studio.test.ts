@@ -1,6 +1,7 @@
 // Milestone 5: the minimal Studio admin (dev only, behind STUDIO_ENABLED).
 // The ceramic mug import runs against a small synthetic template package on
 // disk; the real catalog supplies the base and zones.
+import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -11,10 +12,12 @@ import { UV_SCALE } from "../../studio/mockup/raster";
 import { sampleView } from "../../studio/mockup/test-fixtures";
 import { action as overviewAction, loader as overviewLoader } from "../app.studio._index";
 import { action as artworkAction, loader as artworkLoader } from "../app.studio.artworks.$id";
+import { action as baseAction, loader as baseLoader } from "../app.studio.bases.$id";
 import { loader as appLoader } from "../app";
 import { loader as queueLoader } from "../app.queue";
-import { importMugPilot, mugImportSources, studioEnabled } from "../../models/studio-admin.server";
+import { artworkKeyFrom, createArtwork, createArtworkVersion, importMugPilot, mugImportSources, studioEnabled } from "../../models/studio-admin.server";
 import { runDueJobs } from "../../worker.server";
+import { readFileBytes } from "../../models/files.server";
 
 setupHarness();
 
@@ -279,6 +282,95 @@ describe("artwork page", () => {
     expect(await act(artwork.id, { intent: "retry", versionId: version.id })).toEqual({ ok: true, message: "No failed mockups." });
   });
 
+  const solid = (w: number, h: number, r = 30) => sharp({ create: { width: w, height: h, channels: 4, background: { r, g: 90, b: 230, alpha: 1 } } }).png().toBuffer();
+
+  it("creates the next draft version from a new print master, with the same base and profile", async () => {
+    const { artwork, version } = await imported();
+    const upload = (fields: Record<string, string>, files: Record<string, Buffer>) => {
+      const body = new FormData();
+      for (const [k, v] of Object.entries(fields)) body.append(k, v);
+      for (const [k, b] of Object.entries(files)) body.append(k, new File([new Uint8Array(b)], "wrap.png", { type: "image/png" }));
+      return artworkAction(routeArgs(new Request(`https://app.test/app/studio/artworks/${artwork.id}`, { method: "POST", body }), { id: artwork.id }));
+    };
+    const v2png = await solid(4429, 1897);
+
+    // A draft blocks a new version; the page says so.
+    expect((await detail(artwork.id)).newVersion).toEqual({ from: 1, next: 2, draft: 1, areas: [{ areaKey: "wrap", width: 200, height: 86 }] });
+    expect(await upload({ intent: "new-version" }, { "master.wrap": v2png })).toEqual({ ok: false, message: "v1 is still a draft. Approve it before creating another version." });
+    await act(artwork.id, { intent: "approve", versionId: version.id });
+
+    expect(await upload({ intent: "new-version" }, {})).toEqual({ ok: false, message: "Choose the new print master (PNG)." });
+    expect(await upload({ intent: "new-version" }, { "master.wrap": await solid(2000, 857) })).toEqual({
+      ok: false,
+      message: "The wrap file is too small to print sharply: at least 2657×1138 px (300 dpi), best 4429×1897 px; this file is 2000×857 px.",
+    });
+    expect(await upload({ intent: "new-version" }, { "master.wrap": await solid(3000, 3000) })).toEqual({
+      ok: false,
+      message: "The wrap file must have the print area's proportions, 4429×1897 px (2.33:1); this file is 3000×3000 px.",
+    });
+    expect(await upload({ intent: "new-version" }, { "master.wrap": Buffer.from("GIF89a not really") })).toEqual({ ok: false, message: "The wrap file isn't a readable image." });
+    expect(await upload({ intent: "new-version" }, { "master.sleeve": v2png })).toEqual({ ok: false, message: "No print area named sleeve." });
+    expect(await h.client.artworkVersion.count()).toBe(1);
+
+    const res = (await upload({ intent: "new-version", notes: "  Brighter green  " }, { "master.wrap": v2png })) as unknown as Response;
+    expect(res.status).toBe(302);
+    const v2 = await h.client.artworkVersion.findFirstOrThrow({ where: { artworkId: artwork.id, version: 2 }, include: { layers: { include: { file: true } } } });
+    expect(res.headers.get("location")).toBe(`/app/studio/artworks/${artwork.id}?version=${v2.id}`);
+    const v1 = await h.client.artworkVersion.findUniqueOrThrow({ where: { id: version.id } });
+    expect(v2).toMatchObject({ status: "draft", lockedAt: null, notes: "Brighter green", productBaseId: v1.productBaseId, customizationProfileId: v1.customizationProfileId, artworkType: v1.artworkType });
+    // An exact-size PNG is kept byte for byte.
+    expect(v2.layers.map((l) => [l.areaKey, l.role, l.file.kind, l.file.width, l.file.height, l.file.sha256])).toEqual([
+      ["wrap", "master", "studio_artwork", 4429, 1897, createHash("sha256").update(v2png).digest("hex")],
+    ]);
+    expect(v1).toMatchObject({ status: "approved" });
+
+    // The new draft goes through the normal approve step; the same file again is refused.
+    const page = await detail(artwork.id, `?version=${v2.id}`);
+    expect(page.selected).toMatchObject({ version: 2, status: "draft" });
+    expect(page.newVersion).toMatchObject({ from: 2, next: 3, draft: 2 });
+    expect(await act(artwork.id, { intent: "approve", versionId: v2.id })).toMatchObject({ ok: true });
+    expect(await upload({ intent: "new-version" }, { "master.wrap": v2png })).toEqual({ ok: false, message: "Upload a new print master: this is the same artwork as v2." });
+  });
+
+  it("scales an AI image at 21:9 (JPG, 2K) to the exact master size", async () => {
+    const { artwork, version } = await imported();
+    await act(artwork.id, { intent: "approve", versionId: version.id });
+    const jpg = await sharp({ create: { width: 3168, height: 1358, channels: 3, background: { r: 200, g: 40, b: 40 } } }).jpeg().toBuffer();
+    const created = await createArtworkVersion(SHOP, artwork.id, { masters: { wrap: jpg } });
+    const layer = await h.client.artworkLayer.findFirstOrThrow({ where: { artworkVersionId: created.id }, include: { file: true } });
+    expect(layer.file).toMatchObject({ width: 4429, height: 1897, mimeType: "image/png" });
+    const meta = await sharp(Buffer.from((await readFileBytes(layer.file)) as Uint8Array)).metadata();
+    expect(meta).toMatchObject({ format: "png", width: 4429, height: 1897, density: 500 });
+  });
+
+  it("creates a new artwork with a draft v1 on the latest locked base, for the script", async () => {
+    await importMug();
+    const master = await solid(4429, 1897);
+    const err = (p: Promise<unknown>) => p.then(() => null, (e: Error) => e.message);
+
+    expect(artworkKeyFrom("  Cà phê Mom's Mug! ")).toBe("ca-phe-mom-s-mug");
+    expect(await err(createArtwork(SHOP, { title: "Cat Mom", baseKey: "mug-11oz-two-tone", masters: {} }))).toBe("A wrap master is required.");
+    expect(await err(createArtwork(SHOP, { title: "Cat Mom", baseKey: "tote", masters: { wrap: master } }))).toBe('No active, locked product base "tote".');
+    expect(await err(createArtwork(SHOP, { title: "Cat Mom", baseKey: "mug-11oz-two-tone", profileKey: "nope", masters: { wrap: master } }))).toBe('No active, locked personalization profile "nope".');
+    expect(await err(createArtwork(SHOP, { title: "Daily", key: "daily-mood-club-mug", baseKey: "mug-11oz-two-tone", masters: { wrap: master } }))).toMatch(/already exists/);
+    expect(await err(createArtwork(SHOP, { title: "Cat Mom", baseKey: "mug-11oz-two-tone", artworkType: "poster", masters: { wrap: master } }))).toMatch(/Artwork type must be one of/);
+    expect(await err(createArtwork(SHOP, { title: "Cat Mom", baseKey: "mug-11oz-two-tone", masters: { wrap: await solid(200, 86) } }))).toMatch(/too small to print sharply/);
+    expect(await h.client.artwork.count()).toBe(1);
+
+    const created = await createArtwork(SHOP, { title: "Cat Mom Mug", baseKey: "mug-11oz-two-tone", masters: { wrap: master }, notes: "first", createdBy: "script" });
+    expect(created).toMatchObject({ key: "cat-mom-mug", title: "Cat Mom Mug", status: "active" });
+    const v1 = await h.client.artworkVersion.findFirstOrThrow({ where: { artworkId: created.id }, include: { layers: { include: { file: true } }, productBase: true } });
+    expect(v1).toMatchObject({ version: 1, status: "draft", customizationProfileId: null, artworkType: "panel_set", notes: "first", createdBy: "script", productBase: { key: "mug-11oz-two-tone" } });
+    expect(v1.layers.map((l) => [l.areaKey, l.role, l.file.width, l.file.height])).toEqual([["wrap", "master", 4429, 1897]]);
+
+    const withProfile = await createArtwork(SHOP, { title: "Name Mug", baseKey: "mug-11oz-two-tone", profileKey: "mood-name", masters: { wrap: master } });
+    const profiled = await h.client.artworkVersion.findFirstOrThrow({ where: { artworkId: withProfile.id }, include: { customizationProfile: true } });
+    expect(profiled.customizationProfile?.key).toBe("mood-name");
+
+    // It then goes through the normal page flow.
+    expect(await act(created.id, { intent: "approve", versionId: v1.id })).toMatchObject({ ok: true });
+  });
+
   it("labels mockup jobs on the queue page", async () => {
     const { artwork, version } = await imported();
     await act(artwork.id, { intent: "approve", versionId: version.id });
@@ -286,5 +378,55 @@ describe("artwork page", () => {
     await act(artwork.id, { intent: "render", versionId: version.id, templateId: template.id, variant: "white", view: "mug-view-1" });
     const res = await queueLoader(routeArgs(get("/app/queue")));
     expect(res.jobs[0]).toMatchObject({ type: "render_mockup", typeLabel: "Mockups" });
+  });
+});
+
+describe("product base page", () => {
+  const solid = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 10, g: 120, b: 60, alpha: 1 } } }).png().toBuffer();
+  const page = (id: string, q = "") => baseLoader(routeArgs(get(`/app/studio/bases/${id}${q}`), { id }));
+  const create = (id: string, fields: Record<string, string>, master?: Buffer) => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries(fields)) body.append(k, v);
+    if (master) body.append("master.wrap", new File([new Uint8Array(master)], "art.png", { type: "image/png" }));
+    return baseAction(routeArgs(new Request(`https://app.test/app/studio/bases/${id}`, { method: "POST", body }), { id }));
+  };
+
+  it("shows the design spec, with or without a personalization profile", async () => {
+    await importMug();
+    const base = await h.client.productBase.findFirstOrThrow();
+    const plain = await page(base.id);
+    expect(plain.profileKey).toBeNull();
+    expect(plain.profiles.map((p) => p.key)).toEqual(["mood-name"]);
+    expect(plain.areas[0]).toMatchObject({ areaKey: "wrap", px: { width: 4429, height: 1897 }, minPx: { width: 2657, height: 1138 }, ai: { name: "21:9" } });
+    expect(plain.markdown).toContain("## Personalization\n\nNone");
+    expect(plain.files).toEqual({ md: "design-spec-mug-11oz-two-tone-v1.md", png: "design-spec-mug-11oz-two-tone-v1-guide.png" });
+    expect(plain.artworks.map((a) => a.key)).toEqual(["daily-mood-club-mug"]);
+
+    const withZones = await page(base.id, "?profile=mood-name");
+    expect(withZones.profileKey).toBe("mood-name");
+    expect(withZones.markdown).toContain("## Personalization zones (Mood + name)");
+    expect(withZones.guideSvg).toContain("TODAY'S MOOD (KEEP EMPTY)");
+    // An unknown profile falls back to none instead of failing.
+    expect((await page(base.id, "?profile=nope")).profileKey).toBeNull();
+
+    const other = await importMugPilot({ shop: "other.myshopify.com", templatesDir: TEMPLATES, masterPath: MASTER });
+    const notFound = await page(other.base.id).then(() => null, (e) => e);
+    expect((notFound as Response).status).toBe(404);
+  });
+
+  it("creates a draft artwork from an upload and opens it", async () => {
+    await importMug();
+    const base = await h.client.productBase.findFirstOrThrow();
+    expect(await create(base.id, { intent: "new-artwork", title: "Cat Mom Mug" })).toEqual({ ok: false, message: "A wrap master is required." });
+    expect(await create(base.id, { intent: "new-artwork", title: "" }, await solid(4429, 1897))).toEqual({ ok: false, message: "Give the artwork a title (up to 120 characters)." });
+    expect(await create(base.id, { intent: "nope" })).toEqual({ ok: false, message: "Unknown action" });
+
+    const res = (await create(base.id, { intent: "new-artwork", title: "Cat Mom Mug", profile: "", notes: "From Nano Banana" }, await solid(4429, 1897))) as unknown as Response;
+    expect(res.status).toBe(302);
+    const artwork = await h.client.artwork.findFirstOrThrow({ where: { key: "cat-mom-mug" }, include: { versions: true } });
+    expect(res.headers.get("location")).toBe(`/app/studio/artworks/${artwork.id}`);
+    expect(artwork.versions).toEqual([expect.objectContaining({ version: 1, status: "draft", customizationProfileId: null, notes: "From Nano Banana" })]);
+    expect(await create(base.id, { intent: "new-artwork", title: "Cat Mom Mug" }, await solid(4429, 1897))).toMatchObject({ ok: false, message: expect.stringMatching(/already exists/) });
+    expect((await page(base.id)).artworks.map((a) => a.key)).toEqual(["cat-mom-mug", "daily-mood-club-mug"]);
   });
 });

@@ -67,6 +67,10 @@
 .tt-studio__tile figcaption { display: grid; gap: 2px; font-size: var(--tt-text-xs); color: var(--tt-color-ink-soft); }
 .tt-studio__tile figcaption strong { color: var(--tt-color-ink); font-size: var(--tt-text-sm); }
 .tt-studio__tile figcaption .tt-badge { justify-self: start; }
+.tt-studio__guide { border: 1px solid var(--tt-color-line); border-radius: var(--tt-radius-sm); overflow: hidden; line-height: 0; }
+.tt-studio__guide svg { display: block; width: 100%; height: auto; }
+.tt-studio__buttons { display: flex; flex-wrap: wrap; gap: var(--tt-space-2); }
+.tt-studio__spec { margin: var(--tt-space-3) 0 0; padding: var(--tt-space-3); max-height: 28rem; overflow: auto; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--tt-text-xs); background: #f4f4f1; border-radius: var(--tt-radius-sm); }
 /* Milestone 6: Studio applications (dev only) */
 .tt-studio__steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--tt-space-2); }
 .tt-studio__steps li { display: grid; gap: 2px; padding: var(--tt-space-2) var(--tt-space-3); border: 1px solid var(--tt-color-line); border-radius: var(--tt-radius-sm); font-size: var(--tt-text-sm); }

@@ -13,6 +13,7 @@ import { MockupRequestError, requestMockups, viewConfigSha256 } from "./studio-m
 import { parseMockupView, viewAssetKeys } from "../studio/mockup/view";
 import { PRODUCTS } from "../../scripts/product-launch/catalog";
 import { MUG_AREA } from "../../scripts/product-launch/art";
+import type { SpecInput, SpecZone } from "../studio/design-spec";
 
 const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
@@ -175,6 +176,195 @@ export async function approveArtworkVersion(shop: string, versionId: string, now
 }
 
 // ---------------------------------------------------------------------------
+// New version
+// ---------------------------------------------------------------------------
+
+export class ArtworkVersionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ArtworkVersionError";
+  }
+}
+
+/** Largest print master accepted for a new version. */
+export const MAX_MASTER_BYTES = 60 * 1024 * 1024;
+
+/**
+ * Creates the next DRAFT version of an artwork from new print master files.
+ * Everything else (product base, personalization profile, type, print
+ * profile) is copied from the latest version, so only the artwork changes.
+ * A master must be a PNG of exactly the same pixel size as the master it
+ * replaces; an area without a new file keeps its current master. Refused
+ * while a draft exists, and when no master actually changes.
+ */
+export async function createArtworkVersion(
+  shop: string,
+  artworkId: string,
+  input: { masters: Record<string, Buffer>; notes?: string; createdBy?: string },
+) {
+  const artwork = await db.artwork.findFirst({
+    where: { shop, id: artworkId },
+    include: { versions: { orderBy: { version: "desc" }, take: 1, include: { layers: { include: { file: true } }, productBase: { include: { productionTemplates: true } } } } },
+  });
+  if (!artwork) throw new ArtworkVersionError("Artwork not found.");
+  const latest = artwork.versions[0];
+  if (!latest) throw new ArtworkVersionError("This artwork has no version to start from.");
+  const draft = await db.artworkVersion.findFirst({ where: { artworkId, status: "draft" }, orderBy: { version: "desc" } });
+  if (draft) throw new ArtworkVersionError(`v${draft.version} is still a draft. Approve it before creating another version.`);
+
+  const masters = latest.layers.filter((l) => l.role === "master");
+  const unknown = Object.keys(input.masters).filter((a) => !masters.some((l) => l.areaKey === a));
+  if (unknown.length) throw new ArtworkVersionError(`No print area named ${unknown.join(", ")}.`);
+  const notes = (input.notes ?? "").trim();
+  if (notes.length > 500) throw new ArtworkVersionError("Keep the notes under 500 characters.");
+
+  const layers: { areaKey: string; key: string; role: string; fileId: string }[] = [];
+  let changed = 0;
+  for (const l of latest.layers) {
+    const bytes = l.role === "master" ? input.masters[l.areaKey] : undefined;
+    if (!bytes?.length) {
+      layers.push({ areaKey: l.areaKey, key: l.key, role: l.role, fileId: l.fileId });
+      continue;
+    }
+    const area = latest.productBase.productionTemplates.find((t) => t.areaKey === l.areaKey);
+    if (!area) throw new ArtworkVersionError(`The product base has no ${l.areaKey} print area.`);
+    const master = await normalizeMaster(bytes, area);
+    if (master.sha256 !== l.file.sha256) changed++;
+    const file = (await storeStudioFile({ shop, kind: "studio_artwork", bytes: master.bytes, mimeType: "image/png", sha256: master.sha256, width: master.width, height: master.height })).file;
+    layers.push({ areaKey: l.areaKey, key: l.key, role: l.role, fileId: file.id });
+  }
+  if (!changed) throw new ArtworkVersionError(`Upload a new print master: this is the same artwork as v${latest.version}.`);
+
+  try {
+    return await db.artworkVersion.create({
+      data: {
+        artworkId,
+        version: latest.version + 1,
+        productBaseId: latest.productBaseId,
+        customizationProfileId: latest.customizationProfileId,
+        artworkType: latest.artworkType,
+        printProfile: latest.printProfile as never,
+        notes,
+        createdBy: input.createdBy ?? null,
+        layers: { create: layers },
+      },
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") throw new ArtworkVersionError("Another version was created at the same time. Reload and try again.");
+    throw err;
+  }
+}
+
+/** Pixel size a master must have for a production area (mm at the area's dpi). */
+export function masterPixels(t: { widthMm: unknown; heightMm: unknown; dpi: number }) {
+  return { width: Math.round((Number(t.widthMm) / 25.4) * t.dpi), height: Math.round((Number(t.heightMm) / 25.4) * t.dpi) };
+}
+
+/** Lowest resolution accepted for an uploaded master (CLAUDE.md §4: 300 dpi at final size). */
+export const MIN_UPLOAD_DPI = 300;
+
+/**
+ * Turns an uploaded image into the print master for a production area: a
+ * PNG at the area's exact pixel size (mm at its dpi). PNG, JPG and WebP are
+ * accepted when their proportions match the area within 1% and they have at
+ * least 300 dpi at the printed size; anything else is scaled to the exact
+ * size (an AI image at 21:9 fits a mug wrap). An exact-size PNG is kept
+ * byte for byte.
+ */
+export async function normalizeMaster(bytes: Buffer, t: { areaKey: string; widthMm: unknown; heightMm: unknown; dpi: number }) {
+  const label = t.areaKey;
+  if (bytes.length > MAX_MASTER_BYTES) throw new ArtworkVersionError(`The ${label} file is larger than ${MAX_MASTER_BYTES / 1024 / 1024} MB.`);
+  let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
+  try {
+    meta = await sharp(bytes).metadata();
+  } catch {
+    throw new ArtworkVersionError(`The ${label} file isn't a readable image.`);
+  }
+  if (!meta.format || !["png", "jpeg", "webp"].includes(meta.format)) throw new ArtworkVersionError(`The ${label} file must be a PNG, JPG or WebP image.`);
+  const want = masterPixels(t);
+  const min = masterPixels({ ...t, dpi: MIN_UPLOAD_DPI });
+  const w = meta.width ?? 0, h = meta.height ?? 0;
+  const ratio = want.width / want.height;
+  if (!w || !h || Math.abs(w / h - ratio) / ratio > 0.01) {
+    throw new ArtworkVersionError(`The ${label} file must have the print area's proportions, ${want.width}×${want.height} px (${ratio.toFixed(2)}:1); this file is ${w}×${h} px.`);
+  }
+  if (w < min.width || h < min.height) {
+    throw new ArtworkVersionError(`The ${label} file is too small to print sharply: at least ${min.width}×${min.height} px (${MIN_UPLOAD_DPI} dpi), best ${want.width}×${want.height} px; this file is ${w}×${h} px.`);
+  }
+  if (meta.format === "png" && w === want.width && h === want.height) return { bytes, sha256: sha256(bytes), width: w, height: h, resized: false };
+  const out = await sharp(bytes).rotate().resize(want.width, want.height, { fit: "cover" }).toColorspace("srgb").withMetadata({ density: t.dpi }).png().toBuffer();
+  return { bytes: out, sha256: sha256(out), width: want.width, height: want.height, resized: true };
+}
+
+export const ARTWORK_TYPES = ["panel_set", "placed_graphic", "pattern_tile"] as const;
+
+/** "Cat Mom Mug!" → "cat-mom-mug" */
+export function artworkKeyFrom(title: string) {
+  return title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+}
+
+/**
+ * Creates a new artwork with a DRAFT v1 on the latest active, locked version
+ * of a product base. One PNG master per production area, at the area's exact
+ * pixel size (mm at its dpi). Personalization is off unless a locked profile
+ * key is given: a profile's zones sit at fixed places on the artwork, so it
+ * only fits artworks laid out for it.
+ */
+export async function createArtwork(
+  shop: string,
+  input: { title: string; key?: string; baseKey: string; profileKey?: string | null; artworkType?: string; masters: Record<string, Buffer>; notes?: string; createdBy?: string },
+) {
+  const title = input.title.trim();
+  if (!title || title.length > 120) throw new ArtworkVersionError("Give the artwork a title (up to 120 characters).");
+  const key = input.key?.trim() || artworkKeyFrom(title);
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key) || key.length > 60) throw new ArtworkVersionError(`"${key}" isn't a valid key (lowercase letters, digits and dashes).`);
+  const artworkType = input.artworkType ?? "panel_set";
+  if (!(ARTWORK_TYPES as readonly string[]).includes(artworkType)) throw new ArtworkVersionError(`Artwork type must be one of ${ARTWORK_TYPES.join(", ")}.`);
+  const notes = (input.notes ?? "").trim();
+  if (notes.length > 500) throw new ArtworkVersionError("Keep the notes under 500 characters.");
+  if (await db.artwork.findUnique({ where: { shop_key: { shop, key } } })) throw new ArtworkVersionError(`An artwork with the key "${key}" already exists. Use a new version of it instead.`);
+
+  const base = await db.productBase.findFirst({
+    where: { shop, key: input.baseKey, status: "active", lockedAt: { not: null } },
+    orderBy: { version: "desc" },
+    include: { productionTemplates: true },
+  });
+  if (!base) throw new ArtworkVersionError(`No active, locked product base "${input.baseKey}".`);
+  let profileId: string | null = null;
+  if (input.profileKey) {
+    const profile = await db.customizationProfile.findFirst({ where: { shop, key: input.profileKey, status: "active", lockedAt: { not: null } }, orderBy: { version: "desc" } });
+    if (!profile) throw new ArtworkVersionError(`No active, locked personalization profile "${input.profileKey}".`);
+    profileId = profile.id;
+  }
+
+  const unknown = Object.keys(input.masters).filter((a) => !base.productionTemplates.some((t) => t.areaKey === a));
+  if (unknown.length) throw new ArtworkVersionError(`No print area named ${unknown.join(", ")} on ${base.key}.`);
+  const layers: { areaKey: string; key: string; role: string; fileId: string }[] = [];
+  for (const t of base.productionTemplates) {
+    const bytes = input.masters[t.areaKey];
+    if (!bytes?.length) throw new ArtworkVersionError(`A ${t.areaKey} master is required.`);
+    const master = await normalizeMaster(bytes, t);
+    const file = (await storeStudioFile({ shop, kind: "studio_artwork", bytes: master.bytes, mimeType: "image/png", sha256: master.sha256, width: master.width, height: master.height })).file;
+    layers.push({ areaKey: t.areaKey, key: "master", role: "master", fileId: file.id });
+  }
+
+  try {
+    return await db.artwork.create({
+      data: {
+        shop,
+        key,
+        title,
+        versions: { create: [{ version: 1, productBaseId: base.id, customizationProfileId: profileId, artworkType, notes, createdBy: input.createdBy ?? null, layers: { create: layers } }] },
+      },
+      include: { versions: true },
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") throw new ArtworkVersionError(`An artwork with the key "${key}" already exists.`);
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Retry
 // ---------------------------------------------------------------------------
 
@@ -249,4 +439,49 @@ export async function artworkDetail(shop: string, artworkId: string) {
     include: { view: { select: { key: true, label: true, sortOrder: true, mockupTemplateId: true } }, productBaseVariant: { select: { key: true, sortOrder: true } }, file: { select: { id: true, sha256: true, bytes: true } } },
   });
   return { artwork, templates, mockups };
+}
+
+// ---------------------------------------------------------------------------
+// Design spec
+// ---------------------------------------------------------------------------
+
+/** Active, locked personalization profiles whose zones all fit the base's print areas. */
+export async function profilesForBase(shop: string, areaKeys: string[]) {
+  const profiles = await db.customizationProfile.findMany({
+    where: { shop, status: "active", lockedAt: { not: null } },
+    orderBy: [{ key: "asc" }, { version: "desc" }],
+    include: { zones: { orderBy: { sortOrder: "asc" } } },
+  });
+  return profiles.filter((p) => p.zones.length && p.zones.every((z) => areaKeys.includes(z.areaKey)));
+}
+
+/** Everything designSpecMarkdown / designGuideSvg need for one base (and optional profile). */
+export async function designSpecInput(shop: string, baseId: string, profileKey?: string | null): Promise<SpecInput | null> {
+  const base = await db.productBase.findFirst({
+    where: { shop, id: baseId },
+    include: { variants: { where: { enabled: true }, orderBy: { sortOrder: "asc" } }, productionTemplates: { orderBy: { sortOrder: "asc" } } },
+  });
+  if (!base) return null;
+  const areas = base.productionTemplates.map((t) => ({
+    areaKey: t.areaKey,
+    label: t.label,
+    widthMm: Number(t.widthMm),
+    heightMm: Number(t.heightMm),
+    dpi: t.dpi,
+    bleedMm: t.bleedMm === null ? null : Number(t.bleedMm),
+    safeInsetMm: t.safeInsetMm === null ? null : Number(t.safeInsetMm),
+    wraps: t.wraps,
+  }));
+  let profile: SpecInput["profile"] = null;
+  if (profileKey) {
+    const p = (await profilesForBase(shop, areas.map((a) => a.areaKey))).find((x) => x.key === profileKey);
+    if (!p) throw new ArtworkVersionError(`No active personalization profile "${profileKey}" for this product base.`);
+    profile = { key: p.key, version: p.version, name: p.name, zones: p.zones.map((z) => z.definition as unknown as SpecZone) };
+  }
+  return {
+    base: { key: base.key, version: base.version, name: base.name, category: base.category, supplier: base.supplier, supplierProductId: base.supplierProductId },
+    variants: base.variants.map((v) => ({ key: v.key, mockupColours: (v.mockupColours ?? {}) as Record<string, string> })),
+    areas,
+    profile,
+  };
 }
