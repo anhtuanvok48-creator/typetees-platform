@@ -159,10 +159,27 @@ export interface ImageLayer {
   uploadId: string;
   x: number;
   y: number;
-  /** Width as a fraction of the print area width. Height follows the image aspect ratio. */
+  /** Width as a fraction of the print area width. Height follows the (cropped) image aspect ratio. */
   width: number;
   rotation: number;
+  /**
+   * Optional crop of the original upload, in fractions (0..1) of the image.
+   * Added in 2026-12 (additive): absent means the whole image, so designs
+   * saved before it keep printing exactly as before. The original upload is
+   * never modified; the crop is applied when the print file is rendered.
+   */
+  crop?: ImageCrop;
 }
+
+export interface ImageCrop {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Smallest crop side, as a fraction of the image (a 4x zoom). */
+export const MIN_CROP = 0.25;
 
 export type Layer = TextLayer | ImageLayer;
 
@@ -526,14 +543,26 @@ export function parseDesign(
         const width = num(l.width);
         if (!upload) errors[`${p}.uploadId`] = "This image is missing. Upload it again.";
         if (!inRange(width, 0.02, 1)) errors[`${p}.width`] = "Image size is out of range.";
+        let crop: ImageCrop | undefined;
+        if (l.crop !== undefined && l.crop !== null) {
+          const c = isObj(l.crop) ? { x: num(l.crop.x), y: num(l.crop.y), width: num(l.crop.width), height: num(l.crop.height) } : null;
+          const ok =
+            c !== null &&
+            inRange(c.width, MIN_CROP - 1e-9, 1) && inRange(c.height, MIN_CROP - 1e-9, 1) &&
+            inRange(c.x, 0, 1) && inRange(c.y, 0, 1) &&
+            c.x + c.width <= 1 + 1e-6 && c.y + c.height <= 1 + 1e-6;
+          if (!ok) errors[`${p}.crop`] = "The image crop is out of range.";
+          else if (!(c.x === 0 && c.y === 0 && c.width === 1 && c.height === 1)) crop = c;
+        }
+        const visible = crop ? crop.width : 1;
         if (upload && inRange(width, 0.02, 1) && rules.minDpi > 0) {
-          const dpi = upload.width / (width * area.widthIn);
+          const dpi = (upload.width * visible) / (width * area.widthIn);
           if (dpi < rules.minDpi) {
             errors[`${p}.width`] =
               `This image is too small to print sharply at this size. Make it smaller or upload a larger image.`;
           }
         }
-        layers.push({ id, type: "image", uploadId, x, y, width, rotation });
+        layers.push(crop ? { id, type: "image", uploadId, x, y, width, rotation, crop } : { id, type: "image", uploadId, x, y, width, rotation });
       } else {
         errors[p] = "Unknown layer type.";
       }

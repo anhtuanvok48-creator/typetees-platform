@@ -121,6 +121,27 @@ describe("parseDesign", () => {
     }
   });
 
+  it("keeps an optional image crop, drops a full-image crop and rejects out-of-range crops", () => {
+    const crop = { x: 0.25, y: 0.1, width: 0.5, height: 0.5 };
+    const r = parseDesign(tpl(), { areas: { back: [image({ crop })] } }, { uploads });
+    expect(r.ok && r.value.areas.back[0]).toMatchObject({ crop });
+    // Designs saved before crops existed have none; a full crop is stored the same way.
+    const full = parseDesign(tpl(), { areas: { back: [image({ crop: { x: 0, y: 0, width: 1, height: 1 } })] } }, { uploads });
+    expect(full.ok && "crop" in full.value.areas.back[0]).toBe(false);
+    for (const bad of [{ x: 0.8, y: 0, width: 0.5, height: 0.5 }, { x: 0, y: 0, width: 0.1, height: 0.1 }, { x: 0, y: 0, width: "a", height: 1 }, "x"]) {
+      const b = parseDesign(tpl(), { areas: { back: [image({ crop: bad })] } }, { uploads });
+      expect(!b.ok && b.errors["areas.back.0.crop"]).toMatch(/crop/);
+    }
+  });
+
+  it("checks print resolution on the cropped part of the image", () => {
+    // 3600 px over 0.5 x 12 in = 600 DPI; a 25% crop leaves 150 DPI (the minimum), smaller fails.
+    const c = tpl();
+    expect(parseDesign(c, { areas: { back: [image({ crop: { x: 0, y: 0, width: 0.25, height: 0.25 } })] } }, { uploads }).ok).toBe(true);
+    const wide = parseDesign(c, { areas: { back: [image({ width: 0.6, crop: { x: 0, y: 0, width: 0.25, height: 0.25 } })] } }, { uploads });
+    expect(!wide.ok && wide.errors["areas.back.0.width"]).toMatch(/too small/);
+  });
+
   it("requires at least one layer when the template says so", () => {
     const r = parseDesign(tpl(), { areas: {} }, { uploads });
     expect(!r.ok && r.errors.form).toMatch(/Add text or an image/);

@@ -52,4 +52,15 @@ describe("render", () => {
   it("escapeXml covers all special characters", () => {
     expect(escapeXml(`<a href='x'>&"`)).toBe("&lt;a href=&apos;x&apos;&gt;&amp;&quot;");
   });
+
+  it("draws a cropped image through a nested viewport and keeps uncropped markup unchanged", () => {
+    const cropped: Layer = { id: "c1", type: "image", uploadId: "u1", x: 0.5, y: 0.5, width: 0.5, rotation: 30, crop: { x: 0.5, y: 0, width: 0.5, height: 1 } };
+    const svg = renderPrintSvg(area, [cropped], { width: 1200, resolveImage });
+    // Visible half: 100 x 100 source px shown 600 px wide (square), centred, rotated as a group.
+    expect(svg).toContain('<g data-layer="c1" transform="rotate(30 600 750)">');
+    expect(svg).toContain('<svg x="300" y="450" width="600" height="600" viewBox="100 0 100 100" preserveAspectRatio="none" overflow="hidden">');
+    expect(svg).toContain('<image href="data:image/png;base64,AAAA" width="200" height="100" preserveAspectRatio="none"/>');
+    const plain = renderPrintSvg(area, [layers[1]], { width: 1200, resolveImage });
+    expect(plain).toContain('<image data-layer="i1" href="data:image/png;base64,AAAA" x="300" y="225" width="600" height="300" preserveAspectRatio="none"/>');
+  });
 });

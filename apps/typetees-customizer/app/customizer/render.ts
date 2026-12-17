@@ -3,6 +3,7 @@
 // in the browser.
 
 import type { ImageLayer, Layer, PrintArea, TextLayer } from "./schema";
+import { areaHeightFor, effectiveCrop, imageGeometry, isFullCrop, textGeometry } from "./geometry";
 
 export interface ResolvedImage {
   href: string;
@@ -34,47 +35,39 @@ export function escapeXml(s: string): string {
 
 const fmt = (n: number) => (Math.round(n * 100) / 100).toString();
 
-export function areaHeightFor(area: PrintArea, width: number) {
-  return (width * area.heightIn) / area.widthIn;
-}
+export { areaHeightFor, pxPerPt } from "./geometry";
 
-/** px per typographic point at a given output width. */
-export function pxPerPt(area: PrintArea, width: number) {
-  return width / (area.widthIn * 72);
-}
-
-const LINE_HEIGHT = 1.15;
-
-function textElement(layer: TextLayer, area: PrintArea, W: number, H: number) {
-  const size = layer.sizePt * pxPerPt(area, W);
-  const lines = layer.text.split("\n");
-  const cx = layer.x * W;
-  const cy = layer.y * H;
-  const anchor = layer.align === "left" ? "start" : layer.align === "right" ? "end" : "middle";
-  // Vertically center the block of lines on cy (0.35em ≈ half cap height).
-  const firstBaseline = cy - ((lines.length - 1) * LINE_HEIGHT * size) / 2 + 0.35 * size;
-  const tspans = lines
-    .map(
-      (line, i) =>
-        `<tspan x="${fmt(cx)}" y="${fmt(firstBaseline + i * LINE_HEIGHT * size)}">${escapeXml(line) || " "}</tspan>`,
-    )
+function textElement(layer: TextLayer, area: PrintArea, W: number) {
+  const g = textGeometry(layer, area, W);
+  const tspans = g.lines
+    .map((line) => `<tspan x="${fmt(g.cx)}" y="${fmt(line.y)}">${escapeXml(line.text) || " "}</tspan>`)
     .join("");
-  const transform = layer.rotation ? ` transform="rotate(${fmt(layer.rotation)} ${fmt(cx)} ${fmt(cy)})"` : "";
+  const transform = g.rotation ? ` transform="rotate(${fmt(g.rotation)} ${fmt(g.cx)} ${fmt(g.cy)})"` : "";
   return (
-    `<text data-layer="${escapeXml(layer.id)}" font-family="${escapeXml(layer.font)}" font-size="${fmt(size)}" ` +
-    `fill="${escapeXml(layer.color)}" text-anchor="${anchor}" xml:space="preserve"${transform}>${tspans}</text>`
+    `<text data-layer="${escapeXml(layer.id)}" font-family="${escapeXml(layer.font)}" font-size="${fmt(g.size)}" ` +
+    `fill="${escapeXml(layer.color)}" text-anchor="${g.anchor}" xml:space="preserve"${transform}>${tspans}</text>`
   );
 }
 
 function imageElement(layer: ImageLayer, W: number, H: number, image: ResolvedImage) {
-  const w = layer.width * W;
-  const h = w * (image.height / image.width);
-  const cx = layer.x * W;
-  const cy = layer.y * H;
-  const transform = layer.rotation ? ` transform="rotate(${fmt(layer.rotation)} ${fmt(cx)} ${fmt(cy)})"` : "";
+  const g = imageGeometry(layer, image, W, H);
+  const transform = g.rotation ? ` transform="rotate(${fmt(g.rotation)} ${fmt(g.cx)} ${fmt(g.cy)})"` : "";
+  const crop = effectiveCrop(layer.crop);
+  if (isFullCrop(crop)) {
+    // Unchanged markup for uncropped images, so existing print files stay identical.
+    return (
+      `<image data-layer="${escapeXml(layer.id)}" href="${escapeXml(image.href)}" x="${fmt(g.x)}" y="${fmt(g.y)}" ` +
+      `width="${fmt(g.width)}" height="${fmt(g.height)}" preserveAspectRatio="none"${transform}/>`
+    );
+  }
+  // Cropped: a nested viewport shows only the source rectangle.
+  const s = g.source;
   return (
-    `<image data-layer="${escapeXml(layer.id)}" href="${escapeXml(image.href)}" x="${fmt(cx - w / 2)}" y="${fmt(cy - h / 2)}" ` +
-    `width="${fmt(w)}" height="${fmt(h)}" preserveAspectRatio="none"${transform}/>`
+    `<g data-layer="${escapeXml(layer.id)}"${transform}>` +
+    `<svg x="${fmt(g.x)}" y="${fmt(g.y)}" width="${fmt(g.width)}" height="${fmt(g.height)}" ` +
+    `viewBox="${fmt(s.x)} ${fmt(s.y)} ${fmt(s.width)} ${fmt(s.height)}" preserveAspectRatio="none" overflow="hidden">` +
+    `<image href="${escapeXml(image.href)}" width="${fmt(image.width)}" height="${fmt(image.height)}" preserveAspectRatio="none"/>` +
+    `</svg></g>`
   );
 }
 
@@ -85,7 +78,7 @@ export function renderLayers(area: PrintArea, layers: Layer[], opts: RenderOptio
   const clipId = `${opts.idPrefix ?? "tt"}-clip-${area.id}`;
   const body = layers
     .map((layer) => {
-      if (layer.type === "text") return textElement(layer, area, W, H);
+      if (layer.type === "text") return textElement(layer, area, W);
       const image = opts.resolveImage(layer.uploadId);
       return image ? imageElement(layer, W, H, image) : "";
     })
