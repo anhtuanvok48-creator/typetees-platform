@@ -9,7 +9,8 @@ Commit:
 | `1453cae` | Hình học layer dùng chung + crop ảnh (tùy chọn, bổ sung) |
 | `7b4a105` | "Mockup kit" phía server + bộ dựng ảnh trong trình duyệt, script so khớp và harness |
 | `ac60282` | Storefront: preview mug vẽ trong trình duyệt, upload ảnh chạy nền, crop |
-| (commit báo cáo) | Báo cáo này + test file in có crop |
+| `2681685`, `4a746e2` | Báo cáo này + test file in có crop; ghi lại deploy dev |
+| `f2ffd40` | Mug thật hiện ngay từ đầu, không còn chớp bản flat (mục 10) |
 
 Phạm vi môi trường: không đụng production (5nam01), không migration, không đổi biến môi trường. Hợp đồng metafield `$app:customizer` không đổi. Dữ liệu design chỉ thêm một trường tùy chọn (`crop` của layer ảnh), xem mục 2.
 
@@ -99,7 +100,7 @@ Mình chưa tự chạy được UAT trên Development Store: storefront có m�
 3. Save, tải lại trang: design được khôi phục. Add to cart: line item có `_design_id`.
 4. Sản phẩm bố cục tự do có bật upload (nếu có): chọn ảnh hiện ngay, zoom/kéo crop, xoay, Save.
 
-Sau khi anh mở trang, mình sẽ đọc log `studio.live_kit` trên Railway dev để ghi thời gian dựng kit thật vào báo cáo này.
+Anh đã thử UAT trên store ngày 2026-12-17. Log Railway dev lúc đó: dựng kit lần đầu sau deploy 2,56 s (manifest), các phần art/map/hl 28–72 ms, ảnh nền theo màu 322 ms. Từ phản hồi của anh có thêm bản sửa ở mục 10 (bản dev app **typetees-customizer-5**).
 
 ## 9. Cần anh cho phép
 
@@ -111,3 +112,33 @@ Cách chạy lại các phép đo:
 npm --prefix apps/typetees-customizer run studio:kit-parity -- --templates <template-package> --out <thư mục>
 npm --prefix apps/typetees-customizer run studio:preview-harness -- --templates <template-package>
 ```
+
+## 10. Bản sửa: chớp bản thiết kế flat trước khi hiện mug thật (2026-12-17)
+
+**Anh thấy gì:** mở trang thì vài giây đầu hiện bản thiết kế phẳng (flat wrap), sau đó mới đổi sang mug thật.
+
+**Nguyên nhân (đã kiểm tra trong code và log dev):**
+1. Khung preview luôn dựng bản flat ngay khi script chạy. Mug thật chỉ thay vào sau khi tải xong "mockup kit".
+2. Kit tải qua 4 lượt request nối đuôi nhau qua app proxy của Shopify: kiểm tra `info=1` → manifest → artwork → map/highlight/ảnh nền. Mỗi lượt đi Shopify → Railway rồi quay lại.
+3. Lần đầu có người mở trang sau mỗi lần deploy hoặc restart, server phải dựng kit từ đầu: log ghi 2.562 ms cho riêng manifest. Lần anh thử là lần đầu sau deploy, nên bản flat hiện lâu nhất.
+
+**Đã sửa (commit `f2ffd40`):**
+- Trong lúc chờ, khung preview hiện **ảnh sản phẩm của variant** (chính ảnh mockup Studio mà Shopify đang phục vụ), kèm dòng nhỏ "Loading your preview…". Bản flat không còn hiện với sản phẩm mug. Nó chỉ hiện khi sản phẩm không có preview thật, hoặc sau 12 giây vẫn không tải được, để khách luôn có preview.
+- Block Liquid preload manifest kit và ảnh sản phẩm ngay khi trang đang tải, trước khi `customizer.js` chạy. Kit và `info=1` chạy song song; artwork tải song song với map/highlight/ảnh nền. Từ 4 lượt nối đuôi còn 2.
+- Server dựng sẵn kit (và ảnh nền theo từng màu) ngay khi khởi động, nên khách đầu tiên sau deploy không phải chờ 2,5 s. Có thể tắt bằng `LIVE_KIT_PREWARM=false`.
+- Khi ảnh poster và canvas cùng tỉ lệ 1:1, lúc đổi sang mug thật không bị nhảy bố cục.
+
+**Đo trên harness Chromium local (mỗi request proxy cộng 250 ms để giả lập Shopify → Railway, không cache):**
+
+| | Bản v4 (trước sửa) | Bản mới |
+|---|---|---|
+| Khung preview hiện gì đầu tiên | bản flat | ảnh mug thật của variant |
+| Bản flat hiện trong bao lâu | 0,55–1,2 s | không hiện |
+| Mug thật (vẽ bởi trình duyệt) xuất hiện | 1,24–1,53 s | 0,66–0,95 s |
+
+Trên store thật, bản cũ còn cộng thêm 2,5 s dựng kit nếu là lần mở đầu sau deploy. Bản mới không còn khoản này vì kit được dựng sẵn.
+
+**Vì sao vẫn cần Studio:** mug thật được dựng từ template mockup (ảnh, bề mặt cong, màu) và artwork mà Studio quản lý, nên Studio vẫn là nguồn dữ liệu. Nhưng storefront không còn nhờ Studio/Railway render ảnh mỗi lần khách gõ: trình duyệt tự vẽ từ kit, Railway chỉ giao kit một lần cho mỗi sản phẩm. Ảnh poster lúc đầu cũng là ảnh sản phẩm có sẵn trên Shopify CDN.
+
+**Kiểm tra:** 312 test pass (thêm test poster/fallback và prewarm), typecheck, lint, build, extension theme check (0 lỗi), ds:check. Đã deploy Railway dev (deployment `b2f65d21`: healthz 200, không migration, log `studio.live_kit_prewarm ready=1 ms=9072`, tức kit mug đã dựng sẵn 11 s sau khi server khởi động) và phát hành dev app **typetees-customizer-5** (chỉ Development Store). Hai file locale của luồng khác được tách ra rồi trả lại nguyên trạng (SHA‑256 khớp).
+
