@@ -87,15 +87,23 @@ Giới hạn:
 
 ## 8. Development Store đã sẵn sàng cho UAT chưa?
 
-**Chưa.** Code đã xong, đã push và test đầy đủ ở local. Nhưng để thử trên Development Store cần hai bước deploy môi trường dev, và hai bước này chưa được chạy (bị chặn chờ anh cho phép):
-1. `railway up` lên service `web-dev` (environment `development`) cho endpoint kit.
-2. Phát hành phiên bản mới của **dev app** (client f1531c…, `shopify app deploy`) để storefront nhận `customizer.js` mới.
+**Đã deploy xong; chỉ còn bước test bằng tay trên store.** (cập nhật 2026-12-17)
 
-Khi deploy dev, mình sẽ tạm tách hai file locale chưa commit của luồng khác ra để chúng không đi theo bản phát hành, rồi trả lại nguyên trạng.
+- Railway development, service `web-dev`: deployment `6108fe28` thành công (anh cho phép chạy lệnh deploy này). `/healthz` trả 200, worker chạy, không có migration.
+- Dev app (client f1531c…): phát hành phiên bản **typetees-customizer-4** theo quyết định của anh trên decision card ("Phát hành dev app"). Theme app extension được deploy từ commit đã có trên nhánh. Hai file locale chưa commit của luồng khác được tách ra trước khi deploy, rồi trả lại nguyên trạng (SHA‑256 khớp với bản trước).
+- Production app, production store 5nam01 và DB production không bị đụng tới.
+
+Mình chưa tự chạy được UAT trên Development Store: storefront có mật khẩu, và mình không được tự nhập mật khẩu. Đây là những gì cần thử trên trang Daily Mood Club Mug:
+1. Gõ tên từng ký tự và chọn mood: ảnh mug đổi ngay, tab Network không có request `/mockups` mỗi phím (chỉ vài request `kit=1` lúc mở trang).
+2. Đổi variant Black/Navy: tay cầm và lòng mug đổi màu (1 request `part=base`).
+3. Save, tải lại trang: design được khôi phục. Add to cart: line item có `_design_id`.
+4. Sản phẩm bố cục tự do có bật upload (nếu có): chọn ảnh hiện ngay, zoom/kéo crop, xoay, Save.
+
+Sau khi anh mở trang, mình sẽ đọc log `studio.live_kit` trên Railway dev để ghi thời gian dựng kit thật vào báo cáo này.
 
 ## 9. Cần anh cho phép
 
-- Deploy lên Railway **development** (`web-dev`) và phát hành một phiên bản dev app mới (chỉ Development Store, không đụng production).
+- ~~Deploy Railway development và phát hành dev app~~: đã xong ngày 2026-12-17 (mục 8).
 - Sau UAT: có merge nhánh này vào `main` và đưa lên production hay không. Việc đó cần phê duyệt riêng (deploy prod, release app prod).
 
 Cách chạy lại các phép đo:
