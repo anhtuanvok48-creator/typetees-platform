@@ -9,6 +9,7 @@ import { renderMockupJob } from "./models/studio-mockups.server";
 import { applyArtworkJob } from "./models/studio-apply-job.server";
 import { syncOrderMetafield } from "./services/order-metafield.server";
 import { log } from "./services/logger.server";
+import { prewarmLiveKits } from "./models/studio-live-mockups.server";
 
 /** Drafts (designs never ordered) are deleted after this many days without changes. */
 export const DRAFT_RETENTION_DAYS = Number(process.env.DRAFT_RETENTION_DAYS || 90);
@@ -96,4 +97,14 @@ export function startWorker(intervalMs = 2000, opts: { keepAlive?: boolean } = {
   }
   globalThis.typeteesWorker = { timer, cleanup };
   log.info("worker.started", { intervalMs });
+  // Storefront realistic previews: build the kits now rather than on the first shopper's visit.
+  if (process.env.LIVE_KIT_PREWARM !== "false") {
+    const warm = setTimeout(() => {
+      const started = performance.now();
+      prewarmLiveKits()
+        .then((ready) => log.info("studio.live_kit_prewarm", { ready, ms: Math.round(performance.now() - started) }))
+        .catch((err) => log.error("studio.live_kit_prewarm_failed", { err }));
+    }, 2000);
+    if (!opts.keepAlive) warm.unref();
+  }
 }

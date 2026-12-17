@@ -143,6 +143,24 @@
 .tt-stage__live { display: none; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
 .tt-stage.is-live .tt-stage__live { display: block; }
 .tt-stage.is-live .tt-stage__photo, .tt-stage.is-live .tt-stage__print { display: none; }
+/* Zone mode, while the realistic preview loads: the product photo stands in
+   for it, and the flat wrap stays hidden (shown only if no live preview exists). */
+.tt-stage.is-pending .tt-stage__photo, .tt-stage.is-pending .tt-stage__print { display: none; }
+.tt-stage__poster { position: relative; width: 100%; aspect-ratio: 1 / 1; }
+.tt-stage__poster-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tt-stage.is-live .tt-stage__poster { display: none; }
+.tt-stage__poster-status {
+  position: absolute;
+  right: var(--tt-space-2);
+  bottom: var(--tt-space-2);
+  margin: 0;
+  padding: var(--tt-space-1) var(--tt-space-3);
+  border-radius: var(--tt-radius-pill);
+  background: var(--tt-color-white);
+  color: var(--tt-color-ink);
+  font-size: var(--tt-text-sm);
+  font-weight: var(--tt-font-weight-bold);
+}
 .tt-stage__updating {
   position: absolute;
   right: var(--tt-space-2);

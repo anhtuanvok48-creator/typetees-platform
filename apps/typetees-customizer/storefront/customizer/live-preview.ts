@@ -79,7 +79,7 @@ export class KitPreview {
   private constructor(
     readonly manifest: KitManifest,
     private readonly url: (q: Record<string, string>) => string,
-    private readonly art: CanvasImage,
+    private art: CanvasImage,
     private readonly area: PrintArea,
   ) {
     const w = manifest.artWidth;
@@ -100,10 +100,11 @@ export class KitPreview {
     if (!area) return null;
     const url = (q: Record<string, string>) => `${base}?${new URLSearchParams({ productId: opts.productId, kit: "1", k: manifest.key, ...q })}`;
 
-    const artBmp = await bitmapOf(await (await fetchOk(url({ part: "art" }))).blob());
-    const preview = new KitPreview(manifest, url, { source: artBmp, width: artBmp.width, height: artBmp.height }, area);
+    // The artwork and the first side's parts download in parallel.
+    const preview = new KitPreview(manifest, url, { source: canvas(1, 1), width: 1, height: 1 }, area);
     preview.variantId = opts.variantId;
-    await preview.ensureSide(0);
+    const [artBmp] = await Promise.all([fetchOk(url({ part: "art" })).then(async (r) => bitmapOf(await r.blob())), preview.ensureSide(0)]);
+    preview.art = { source: artBmp, width: artBmp.width, height: artBmp.height };
     return preview;
   }
 

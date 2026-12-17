@@ -423,4 +423,39 @@ describe("storefront customizer", () => {
     expect(bodies[2].designId).toBeUndefined();
     expect(bodies[3].designId).toBe("cdesign00000000003");
   });
+
+  describe("zone products (realistic preview)", () => {
+    const zoneConfig = (c: ReturnType<typeof defaultTemplateConfig>) => {
+      c.text.enabled = false;
+      c.images.enabled = false;
+      c.zones = [
+        { id: "name", areaId: c.areas[0].id, label: "Your name", kind: "text", options: [], placeholder: "", defaultValue: "", required: false, maxLength: 12, uppercase: true, font: c.text.fonts[0], color: "#111318", box: { x: 0.2, y: 0.4, width: 0.6, height: 0.2 }, maxSizePt: 40, minSizePt: 10, align: "center", rotation: 0 },
+      ];
+    };
+
+    it("shows the product photo, not the flat wrap, while the realistic preview loads", async () => {
+      const calls: string[] = [];
+      vi.stubGlobal("fetch", vi.fn((url: string) => (calls.push(url), new Promise<Response>(() => {}))));
+      const { q } = mount(zoneConfig);
+      const stage = q<HTMLElement>(".tt-stage");
+      expect(stage.classList.contains("is-pending")).toBe(true);
+      expect(q<HTMLImageElement>(".tt-stage__poster-img").src).toBe("https://cdn.shopify.com/green.png");
+      expect(q(".tt-stage__poster-status").textContent).toMatch(/Loading your preview/);
+      expect(calls.some((u) => u.includes("info=1"))).toBe(true);
+
+      // Picking another colour swaps the stand-in photo too.
+      const select = document.querySelector<HTMLSelectElement>("select[name=id]")!;
+      select.value = "8";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      expect(q<HTMLImageElement>(".tt-stage__poster-img").src).toBe("https://cdn.shopify.com/white.png");
+    });
+
+    it("falls back to the flat preview when the product has no realistic preview", async () => {
+      vi.stubGlobal("fetch", vi.fn(() => ok({ available: false, images: 0 })));
+      const { q } = mount(zoneConfig);
+      await flush();
+      expect(q<HTMLElement>(".tt-stage").classList.contains("is-pending")).toBe(false);
+      expect(document.querySelector(".tt-stage__poster")).toBeNull();
+    });
+  });
 });

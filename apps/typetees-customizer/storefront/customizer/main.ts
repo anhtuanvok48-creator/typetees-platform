@@ -124,6 +124,11 @@ export class Customizer {
   private fileIds = new Map<string, string>();
   /** Realistic preview drawn in the browser (zone mode with a Studio mockup kit). */
   private kit: KitPreview | null = null;
+  /** Zone mode: the kit download, started as soon as the customizer mounts. */
+  private kitLoad: Promise<KitPreview | null> | null = null;
+  /** Zone mode: product photo shown until the realistic preview is ready (instead of the flat wrap). */
+  private poster: HTMLElement | null = null;
+  private pendingTimer = 0;
   private kitCanvas: HTMLCanvasElement | null = null;
   private kitFrame = 0;
   private designId: string | null = null;
@@ -268,7 +273,10 @@ export class Customizer {
     this.overlay.setAttribute("role", "img");
     this.stage.append(this.mockup, this.overlay);
     stageCol.appendChild(this.stage);
-    if (this.zoneMode) void this.setupLiveStage();
+    if (this.zoneMode) {
+      this.showPoster();
+      void this.setupLiveStage();
+    }
     if (!this.zoneMode) stageCol.appendChild(el("p", { class: "tt-stage__hint" }, this.t("drag_hint", "Drag to move. Select a layer to edit it.")));
     r.appendChild(stageCol);
     if (!this.zoneMode) this.bindDrag();
@@ -510,13 +518,41 @@ export class Customizer {
   }
 
   /**
+   * Zone mode: while the realistic preview loads, the stage shows the
+   * product's own photo (the Studio mockup Shopify already serves) rather
+   * than the flat print wrap. The flat wrap only appears if no realistic
+   * preview turns up, so shoppers never see it swap to the photo.
+   */
+  private showPoster() {
+    const poster = el("div", { class: "tt-stage__poster" });
+    const src = this.opts.variantImages[this.variantId] || this.opts.productImage || "";
+    if (src) poster.appendChild(el("img", { class: "tt-stage__poster-img", src, alt: "", decoding: "async", fetchpriority: "high" }));
+    poster.appendChild(el("p", { class: "tt-stage__poster-status", role: "status", "aria-live": "polite" }, this.t("mockup_loading", "Loading your preview…")));
+    this.poster = poster;
+    this.stage.classList.add("is-pending");
+    this.stage.appendChild(poster);
+    // Never leave the shopper without a design preview.
+    this.pendingTimer = window.setTimeout(() => this.endPending(), 12000);
+  }
+
+  /** The realistic preview is showing, or won't: drop the poster. */
+  private endPending() {
+    window.clearTimeout(this.pendingTimer);
+    this.stage.classList.remove("is-pending");
+    this.poster?.remove();
+    this.poster = null;
+  }
+
+  /**
    * Zone mode: show the product photo, turned to the personalized side, in
-   * place of the flat wrap. It re-renders on the server shortly after the
-   * shopper stops typing; the flat preview shows only until the first photo loads.
+   * place of the flat wrap. Drawn in the browser from the mockup kit when it
+   * is available, otherwise re-rendered on the server after each pause in typing.
    */
   private async setupLiveStage() {
+    // The kit and the availability check download in parallel.
+    this.kitLoad = KitPreview.load({ proxyBase: this.opts.proxyBase, productId: this.opts.productId, variantId: this.variantId, areas: this.config.areas }).catch(() => null);
     const { available } = await this.realistic();
-    if (!available || this.live) return;
+    if (!available || this.live) return this.endPending();
     // The stage itself is the realistic preview, so the Preview button goes.
     if (this.previewBtn) this.previewBtn.hidden = true;
     if (await this.setupKitStage()) return;
@@ -533,19 +569,17 @@ export class Customizer {
    * the kit isn't available, so the caller uses server-rendered photos.
    */
   private async setupKitStage() {
-    let kit: KitPreview | null = null;
-    try {
-      kit = await KitPreview.load({ proxyBase: this.opts.proxyBase, productId: this.opts.productId, variantId: this.variantId, areas: this.config.areas });
-    } catch {
-      kit = null;
-    }
+    const kit = await this.kitLoad;
     if (!kit || this.live || this.kit) return false;
     this.kit = kit;
+    // The shopper may have picked another colour while the kit downloaded.
+    void kit.setVariant(this.variantId).then(() => this.drawKit(), () => undefined);
     const c = el("canvas", { class: "tt-stage__live", role: "img", "aria-label": this.t("mockup_live_alt", "Your mug with your personalization") });
     this.kitCanvas = c;
     this.stage.append(c);
     this.drawKit(true);
     this.stage.classList.add("is-live");
+    this.endPending();
     return true;
   }
 
@@ -583,11 +617,13 @@ export class Customizer {
         live.img.src = url;
         live.src = url;
         this.stage.classList.add("is-live");
+        this.endPending();
         this.stage.classList.remove("is-updating");
         live.status.textContent = "";
       };
       next.onerror = () => {
         if (seq !== live.seq) return;
+        this.endPending();
         this.stage.classList.remove("is-updating");
         live.status.textContent = "";
       };
@@ -1395,6 +1431,9 @@ export class Customizer {
       if (!id || id === this.variantId) return;
       this.variantId = id;
       this.renderStage();
+      const poster = this.poster?.querySelector("img");
+      const photo = this.opts.variantImages[id];
+      if (poster && photo) poster.src = photo;
       // Browser preview: fetch this variant's photo colours once, then redraw.
       void this.kit?.setVariant(id).then(() => this.drawKit(), () => undefined);
     };

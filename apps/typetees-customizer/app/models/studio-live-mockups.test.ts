@@ -9,7 +9,7 @@ import { sampleView } from "../studio/mockup/test-fixtures";
 import { parseMockupView } from "../studio/mockup/view";
 import { storeStudioFile } from "./files.server";
 import { viewConfigSha256 } from "./studio-mockups.server";
-import { LiveMockupError, liveMockupInfo, liveMockupKit, liveMockupKitPart, orderSides, renderLiveMockup, resetLiveKitCaches, resetLiveMockupCaches } from "./studio-live-mockups.server";
+import { LiveMockupError, liveMockupInfo, liveMockupKit, liveMockupKitPart, orderSides, prewarmLiveKits, renderLiveMockup, resetLiveKitCaches, resetLiveMockupCaches } from "./studio-live-mockups.server";
 import { gunzipSync } from "node:zlib";
 import { decodeKitMap, KIT_UV_EMPTY } from "../studio/mockup/kit";
 import type { PersonalizationZone, PrintArea } from "../customizer/schema";
@@ -227,5 +227,11 @@ describe("browser preview kit", () => {
     const [b, n] = [await pixelOf(black.bytes, 3, 24), await pixelOf(navy.bytes, 3, 24)];
     expect(b[0]).toBeLessThan(60);
     expect(n[2]).toBeGreaterThan(n[0]);
+  });
+
+  it("prewarms kits of live products and skips products without a mockup", async () => {
+    expect(await prewarmLiveKits()).toBe(0);
+    await studioProduct();
+    expect(await prewarmLiveKits()).toBe(1);
   });
 });

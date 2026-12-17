@@ -30,6 +30,20 @@
       </div>
     {%- endif -%}
 
+    {%- if config.zones.size > 0 -%}
+      {%- comment -%}
+        AssetPreload is off for the kit: it is an app proxy URL, which preload_tag doesn't take.
+        Realistic preview: start the mockup kit and the stand-in product photo
+        while the page still loads, before customizer.js runs (same URLs it uses).
+      {%- endcomment -%}
+      {% # theme-check-disable AssetPreload %}
+      <link rel="preload" as="fetch" crossorigin="anonymous" href="{{ proxy_base }}/mockups?productId={{ product.id }}&kit=1">
+      {% # theme-check-enable AssetPreload %}
+      {%- assign poster = variant.featured_image | default: product.featured_image -%}
+      {%- if poster -%}
+        {{ poster | image_url: width: 1200 | preload_tag: as: 'image', fetchpriority: 'high' }}
+      {%- endif -%}
+    {%- endif -%}
     <script type="application/json" data-config>{{ config | json }}</script>
     <script type="application/json" data-variant-images>
       {

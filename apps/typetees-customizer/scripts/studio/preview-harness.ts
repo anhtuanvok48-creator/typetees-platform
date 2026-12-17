@@ -2,7 +2,10 @@
  * Dev only: a local storefront harness for the Customer Customizer, to check
  * and measure the browser preview in a real browser without Shopify.
  *
- *   npm run studio:preview-harness -- --templates <template-package dir> [--port 4789]
+ *   npm run studio:preview-harness -- --templates <template-package dir> [--port 4789] [--latency 250] [--bundle <customizer.js>]
+ *
+ * --latency delays every proxy response (Shopify app proxy + Railway round trip);
+ * --bundle serves another customizer.js build, e.g. an older one for comparison.
  *
  * Pages:
  *   /        mug (locked artwork + zones) with the browser-rendered kit preview
@@ -46,6 +49,10 @@ const VARIANTS: Record<string, Record<string, string>> = { "101": {}, "102": { h
 
 async function main() {
   const port = Number(arg("port", "4789"));
+  const latency = Number(arg("latency", "0"));
+  const noCache = process.argv.includes("--no-cache"); // every visit downloads everything (first visit)
+  const preload = !process.argv.includes("--bundle"); // the older bundles' Liquid had no preload hints
+  const bundle = path.resolve(arg("bundle", path.join(APP, "extensions/customizer-block/assets/customizer.js")));
   const templatesDir = path.resolve(arg("templates"));
   const viewDir = readdirSync(templatesDir).filter((d) => existsSync(path.join(templatesDir, d, "view.json"))).sort()[0];
   const view = parseMockupView(JSON.parse(readFileSync(path.join(templatesDir, viewDir, "view.json"), "utf8")));
@@ -109,24 +116,28 @@ async function main() {
 
   const freeTemplate: TemplateConfig = defaultTemplateConfig();
   const page = (config: unknown, proxyBase: string, title: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title}</title><link rel="stylesheet" href="/assets/customizer.css"><style>body{font-family:system-ui;margin:24px;max-width:1100px}</style></head><body>
+<title>${title}</title>
+<script>(()=>{window.__states=[];let last="";const tick=()=>{const st=document.querySelector(".tt-stage");let s="none";if(st){const c=st.classList,poster=st.querySelector(".tt-stage__poster-img"),photo=st.querySelector(".tt-stage__photo");if(c.contains("is-live"))s="live";else if(c.contains("is-pending"))s=poster&&poster.complete&&poster.naturalWidth?"poster":"poster-loading";else s=photo&&photo.complete&&photo.naturalWidth?"flat":"flat-loading"}if(s!==last){window.__states.push([Math.round(performance.now()),s]);last=s}};new MutationObserver(tick).observe(document,{subtree:true,childList:true,attributes:true});addEventListener("load",tick,true)})()</script><link rel="stylesheet" href="/assets/customizer.css">
+${preload && proxyBase === "/apps/typetees" && (config as { zones: unknown[] }).zones.length ? `<link rel="preload" as="fetch" crossorigin="anonymous" href="${proxyBase}/mockups?productId=42&kit=1"><link rel="preload" as="image" fetchpriority="high" href="/poster.jpg?v=102">` : ""}<style>body{font-family:system-ui;margin:24px;max-width:1100px}</style></head><body>
 <h1 style="font-size:18px">${title}</h1>
 <form id="pf" action="/cart/add" method="post">
 <select name="id"><option value="101">White</option><option value="102" selected>Black</option><option value="103">Navy</option></select>
 <div class="tt-host" data-typetees-customizer data-product-id="42" data-variant-id="102" data-proxy-base="${proxyBase}" data-logged-in="false" data-product-image="">
 <script type="application/json" data-config>${JSON.stringify(config)}</script>
-<script type="application/json" data-variant-images>{}</script><script type="application/json" data-strings>{}</script>
+<script type="application/json" data-variant-images>{"101":"/poster.jpg?v=101","102":"/poster.jpg?v=102","103":"/poster.jpg?v=103"}</script><script type="application/json" data-strings>{}</script>
 <div data-mount></div></div><button type="submit">Add to cart</button></form>
 <script>document.getElementById("pf").addEventListener("submit",e=>{e.preventDefault();window.__submitted=(window.__submitted||0)+1;});</script>
-<script src="/assets/customizer.js"></script></body></html>`;
+<script src="/assets/customizer.js" defer></script></body></html>`;
 
   const send = (res: ServerResponse, status: number, body: Buffer | string, type: string, extra: Record<string, string> = {}) => {
-    res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", ...extra });
+    res.writeHead(status, { "Content-Type": type, ...extra, ...(noCache || !extra["Cache-Control"] ? { "Cache-Control": "no-store" } : {}) });
     res.end(body);
   };
   const json = (res: ServerResponse, status: number, body: unknown) => send(res, status, JSON.stringify(body), "application/json");
 
+  const posters = new Map<string, Promise<Buffer>>();
   async function proxy(req: IncomingMessage, res: ServerResponse, url: URL, legacy: boolean) {
+    if (latency) await new Promise((ok) => setTimeout(ok, latency));
     const p = url.pathname.replace(/^(\/legacy)?\/apps\/typetees/, "");
     if (p.startsWith("/fonts/")) {
       const font = fontById(p.slice(7).replace(/\.ttf$/, ""));
@@ -194,7 +205,13 @@ async function main() {
         return send(res, 200, page(toStorefrontConfig(mugTemplate), legacy ? "/legacy/apps/typetees" : "/apps/typetees", legacy ? "Mug: server render per change (old)" : "Mug: browser preview (new)"), "text/html");
       }
       if (url.pathname === "/free") return send(res, 200, page(toStorefrontConfig(freeTemplate), "/apps/typetees", "Free layout: text + image"), "text/html");
-      if (url.pathname === "/assets/customizer.js") return send(res, 200, readFileSync(path.join(APP, "extensions/customizer-block/assets/customizer.js")), "text/javascript");
+      if (url.pathname === "/assets/customizer.js") return send(res, 200, readFileSync(bundle), "text/javascript");
+      if (url.pathname === "/poster.jpg") {
+        // Stand-in for the variant's Shopify product photo (the Studio mockup, no personalization).
+        const v = url.searchParams.get("v") ?? "102";
+        if (!posters.has(v)) posters.set(v, legacyRender({}, v, 0));
+        return void posters.get(v)!.then((b) => send(res, 200, b, "image/jpeg", { "Cache-Control": "public, max-age=86400" }), done);
+      }
       if (url.pathname === "/assets/customizer.css") return send(res, 200, readFileSync(path.join(APP, "extensions/customizer-block/assets/customizer.css")), "text/css");
       if (url.pathname === "/art-preview.png") return send(res, 200, artPreview, "image/png");
       if (url.pathname === "/lastDesign") return json(res, 200, (globalThis as { lastDesign?: unknown }).lastDesign ?? null);

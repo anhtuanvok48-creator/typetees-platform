@@ -441,3 +441,31 @@ export async function liveMockupKitPart(req: { shop: string; productId: string; 
   );
   return { bytes, mimeType: "image/jpeg", key: key.slice(0, 32) };
 }
+
+/**
+ * Builds the browser preview kits (and their base photos for each variant
+ * colour of the first side) of the most recently changed live products, so
+ * the first shopper after a deploy or restart doesn't wait for the build.
+ * Products without a kit are skipped. Returns how many kits are ready.
+ */
+export async function prewarmLiveKits(limit = 12): Promise<number> {
+  const templates = await db.customizerTemplate.findMany({
+    where: { enabled: true, artworkVersionId: { not: null } },
+    select: { shop: true, productId: true },
+    orderBy: { updatedAt: "desc" },
+    take: limit,
+  });
+  let ready = 0;
+  for (const t of templates) {
+    try {
+      const { ctx } = await getKit(t.shop, t.productId);
+      for (const variantId of [null, ...[...ctx.coloursByVariant.keys()].slice(0, 8)]) {
+        await liveMockupKitPart({ shop: t.shop, productId: t.productId, part: "base", side: 0, variantId });
+      }
+      ready++;
+    } catch {
+      // No Studio mockup, or the view can't be drawn in the browser: nothing to warm.
+    }
+  }
+  return ready;
+}
