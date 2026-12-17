@@ -277,6 +277,7 @@
 .tt-dialog__item figcaption { padding: var(--tt-space-2) var(--tt-space-3); font-weight: var(--tt-font-weight-bold); border-top: 1.5px solid var(--tt-color-line); background: var(--tt-color-white); }
 .tt-dialog__body { display: grid; gap: var(--tt-space-4); }
 .tt-dialog__body [hidden] { display: none; }
+.tt-actions [hidden] { display: none; }
 .tt-photo { position: relative; }
 .tt-photo__img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; background: var(--tt-color-surface); }
 .tt-photo.is-loading .tt-photo__img, .tt-photo.is-error .tt-photo__img { visibility: hidden; }

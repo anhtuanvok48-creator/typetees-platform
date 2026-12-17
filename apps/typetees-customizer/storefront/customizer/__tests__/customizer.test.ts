@@ -182,19 +182,132 @@ describe("storefront customizer", () => {
     expect(submitted.at(-1)!.get("properties[_design_id]")).toBe("cdesign00000000002");
   });
 
-  it("uploads an image and adds it as a layer sized for print quality", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => ok({ uploadId: "cupload0000000000001", width: 1800, height: 900, url: "https://app.test/files/x" }, 201)));
-    const { q } = mount();
-    const input = q<HTMLInputElement>('input[type="file"]');
-    const file = new File([new Uint8Array([1, 2, 3])], "logo.png", { type: "image/png" });
+  /** Browser image decoding and object URLs, which jsdom lacks. */
+  function stubImages(size = { width: 1800, height: 900 }, fail = false) {
+    vi.stubGlobal("createImageBitmap", vi.fn(() => (fail ? Promise.reject(new Error("decode")) : Promise.resolve({ ...size, close() {} }))));
+    let n = 0;
+    URL.createObjectURL = vi.fn(() => `blob:local/${++n}`) as typeof URL.createObjectURL;
+  }
+  const pick = (input: HTMLInputElement, file: File) => {
     Object.defineProperty(input, "files", { value: [file], configurable: true });
     input.dispatchEvent(new Event("change"));
+  };
+  const png = (bytes: number[] = [1, 2, 3], name = "logo.png") => new File([new Uint8Array(bytes)], name, { type: "image/png" });
+  const uploadBody = (id = "cupload0000000000001") => ({ uploadId: id, width: 1800, height: 900, url: "https://app.test/files/x" });
+
+  it("shows a picked image at once from the device and uploads it in the background", async () => {
+    stubImages();
+    let finish!: (r: Response) => void;
+    const fetchMock = vi.fn(() => new Promise<Response>((r) => (finish = r)));
+    vi.stubGlobal("fetch", fetchMock);
+    const { q } = mount();
+    pick(q<HTMLInputElement>('input[type="file"]'), png());
     await flush();
+    // On the stage before the upload finishes, from a local object URL.
     const img = q<SVGImageElement>(".tt-stage__print image");
-    expect(img.getAttribute("href")).toBe("https://app.test/files/x");
+    expect(img.getAttribute("href")).toBe("blob:local/1");
     // 1800px / (150 DPI * 12in) = 1.0 → capped at 0.6 of the area width
     expect(Number(img.getAttribute("width"))).toBe(600);
     expect(q(".tt-quality").getAttribute("data-level")).toBe("great");
+    expect(q(".tt-status").textContent).toMatch(/background/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((fetchMock.mock.calls[0] as unknown as FetchCall)[0]).toBe("/apps/typetees/uploads");
+    finish(new Response(JSON.stringify(uploadBody()), { status: 201 }));
+    await flush();
+    expect(q(".tt-status").textContent).toBe("Image added.");
+    // Edits never call the server: dragging/resizing/rotating are local.
+    const size = q<HTMLInputElement>(".tt-props input[type=range]");
+    size.value = "40";
+    size.dispatchEvent(new Event("input"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the background upload when saving and sends the server's upload id", async () => {
+    stubImages();
+    const fetchMock = vi.fn((url: string) =>
+      url.endsWith("/uploads") ? ok(uploadBody(), 201) : ok({ designId: "cdesign00000000001", token: "tok", summary: "Front: Image", properties: {} }, 201),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { q } = mount();
+    pick(q<HTMLInputElement>('input[type="file"]'), png());
+    await flush();
+    buttonByText("Save design").click();
+    await flush();
+    const save = fetchMock.mock.calls.find((c) => String(c[0]).endsWith("/designs")) as unknown as FetchCall;
+    const body = JSON.parse(save[1].body as string);
+    expect(body.design.areas.front[0]).toMatchObject({ type: "image", uploadId: "cupload0000000000001" });
+  });
+
+  it("uploads the same file once when it's picked twice", async () => {
+    stubImages();
+    const fetchMock = vi.fn(() => ok(uploadBody(), 201));
+    vi.stubGlobal("fetch", fetchMock);
+    const { q } = mount((c) => (c.images.maxLayersPerArea = 3));
+    const input = q<HTMLInputElement>('input[type="file"]');
+    pick(input, png([9, 9, 9], "a.png"));
+    await flush();
+    pick(input, png([9, 9, 9], "copy-of-a.png"));
+    await flush();
+    expect(document.querySelectorAll(".tt-stage__print image")).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a failed background upload on save and reports it if it fails again", async () => {
+    stubImages();
+    let uploads = 0;
+    const fetchMock = vi.fn((url: string) => {
+      if (url.endsWith("/uploads")) return ++uploads < 3 ? ok({ error: "Storage unavailable" }, 503) : ok(uploadBody(), 201);
+      return ok({ designId: "cdesign00000000001", token: "tok", summary: "Front: Image", properties: {} }, 201);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { q } = mount();
+    pick(q<HTMLInputElement>('input[type="file"]'), png());
+    await flush();
+    expect(q(".tt-status").textContent).toMatch(/try again when you save/);
+    buttonByText("Save design").click(); // retry 1 fails
+    await flush();
+    expect(q(".tt-error").textContent).toMatch(/upload failed/i);
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith("/designs"))).toBe(false);
+    buttonByText("Save design").click(); // retry 2 succeeds, then saves
+    await flush();
+    expect(uploads).toBe(3);
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith("/designs"))).toBe(true);
+  });
+
+  it("rejects images the browser can't decode or that are too large in pixels, without uploading", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    stubImages(undefined, true);
+    const { q } = mount();
+    const input = q<HTMLInputElement>('input[type="file"]');
+    pick(input, png());
+    await flush();
+    expect(q(".tt-error").textContent).toMatch(/couldn't read that image/);
+    stubImages({ width: 13_000, height: 900 });
+    pick(input, png());
+    await flush();
+    expect(q(".tt-error").textContent).toMatch(/12000px/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("crops locally: zoom and pan show part of the original and lower the print quality", async () => {
+    stubImages({ width: 1200, height: 1200 });
+    vi.stubGlobal("fetch", vi.fn(() => ok({ ...uploadBody(), width: 1200, height: 1200 }, 201)));
+    const { q } = mount();
+    pick(q<HTMLInputElement>('input[type="file"]'), png());
+    await flush();
+    const ranges = [...document.querySelectorAll<HTMLInputElement>(".tt-props input[type=range]")];
+    const [, zoom, panX] = ranges; // size, crop zoom, crop left-right, crop top-bottom, rotate
+    expect(panX.disabled).toBe(true);
+    zoom.value = "200";
+    zoom.dispatchEvent(new Event("input"));
+    panX.value = "100";
+    panX.dispatchEvent(new Event("input"));
+    const vb = q(".tt-stage__print svg[viewBox]");
+    expect(vb.getAttribute("viewBox")).toBe("600 300 600 600");
+    expect(q(".tt-stage__print image").getAttribute("href")).toBe("blob:local/1");
+    // 1200 px wide, half of it shown at 0.6 x 12 in → 83 DPI: below the 150 DPI minimum.
+    expect(q(".tt-quality").getAttribute("data-level")).toBe("low");
   });
 
   it("rejects files that are too large or not images before uploading", async () => {

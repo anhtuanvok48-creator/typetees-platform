@@ -16,7 +16,10 @@ import {
   type UploadInfo,
 } from "../../app/customizer/schema";
 import { checkZoneValue, fitSizePt, normalizeZoneText, zoneLayer, type PersonalizationZone } from "../../app/customizer/zones";
+import { effectiveCrop, imageDpi, isFullCrop } from "../../app/customizer/geometry";
+import type { CanvasImage } from "../../app/customizer/canvas-render";
 import { ApiError, createApi, type Api, type LoadedDesign } from "./api";
+import { KitPreview } from "./live-preview";
 
 type StorefrontConfig = TemplateConfig & { images: TemplateConfig["images"] & { accept?: string[] } };
 
@@ -25,6 +28,17 @@ interface Upload {
   width: number;
   height: number;
 }
+
+/** An image the shopper picked that isn't on the server yet (uploads in the background). */
+interface PendingUpload {
+  file: File;
+  promise: Promise<void>;
+  error: string | null;
+}
+
+/** Largest side the server accepts (images.server.ts MAX_SIDE). */
+const MAX_IMAGE_SIDE = 12_000;
+const MIN_CROP = 0.25;
 
 interface Options {
   root: HTMLElement;
@@ -40,6 +54,8 @@ interface Options {
 
 const VIEW_W = 1000;
 const uid = () => Math.random().toString(36).slice(2, 10);
+/** Placeholder upload id until the server's id arrives; matches the schema's upload id format. */
+const localUploadId = () => `l${uid()}${uid()}`.slice(0, 17);
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const STORAGE_PREFIX = "typetees:design:";
 
@@ -102,6 +118,14 @@ export class Customizer {
   private areaId: string;
   private selectedId: string | null = null;
   private uploads = new Map<string, Upload>();
+  /** Local uploads still on their way to the server, by their placeholder id. */
+  private pending = new Map<string, PendingUpload>();
+  /** Same file picked twice -> same upload (by content hash). */
+  private fileIds = new Map<string, string>();
+  /** Realistic preview drawn in the browser (zone mode with a Studio mockup kit). */
+  private kit: KitPreview | null = null;
+  private kitCanvas: HTMLCanvasElement | null = null;
+  private kitFrame = 0;
   private designId: string | null = null;
   // True once this design id may be on a cart line. Editing it after that saves
   // a new design, so the line keeps printing exactly what was added.
@@ -495,6 +519,7 @@ export class Customizer {
     if (!available || this.live) return;
     // The stage itself is the realistic preview, so the Preview button goes.
     if (this.previewBtn) this.previewBtn.hidden = true;
+    if (await this.setupKitStage()) return;
     const img = el("img", { class: "tt-stage__live", alt: this.t("mockup_live_alt", "Your mug with your personalization"), decoding: "async" });
     const status = el("p", { class: "tt-stage__updating", role: "status", "aria-live": "polite" });
     this.stage.append(img, status);
@@ -502,7 +527,46 @@ export class Customizer {
     this.scheduleLive(0);
   }
 
+  /**
+   * Browser-rendered realistic stage: the kit is downloaded once, then every
+   * edit is drawn locally (no server render per keystroke). Returns false when
+   * the kit isn't available, so the caller uses server-rendered photos.
+   */
+  private async setupKitStage() {
+    let kit: KitPreview | null = null;
+    try {
+      kit = await KitPreview.load({ proxyBase: this.opts.proxyBase, productId: this.opts.productId, variantId: this.variantId, areas: this.config.areas });
+    } catch {
+      kit = null;
+    }
+    if (!kit || this.live || this.kit) return false;
+    this.kit = kit;
+    const c = el("canvas", { class: "tt-stage__live", role: "img", "aria-label": this.t("mockup_live_alt", "Your mug with your personalization") });
+    this.kitCanvas = c;
+    this.stage.append(c);
+    this.drawKit(true);
+    this.stage.classList.add("is-live");
+    return true;
+  }
+
+  /** Redraws the browser-rendered stage, at most once per animation frame. */
+  private drawKit(now = false) {
+    const kit = this.kit;
+    const target = this.kitCanvas;
+    if (!kit || !target) return;
+    const draw = () => {
+      this.kitFrame = 0;
+      const ms = kit.render(0, this.layers(kit.manifest.area.id), this.canvasImage, target);
+      this.root.dataset.ttPreviewMs = ms.toFixed(1);
+    };
+    if (now) return draw();
+    if (!this.kitFrame) this.kitFrame = requestAnimationFrame(draw);
+  }
+
+  private canvasImage = (): CanvasImage | null => null;
+
   private scheduleLive(delay = 650) {
+    if (this.kit) return this.drawKit();
     const live = this.live;
     if (!live) return;
     window.clearTimeout(live.timer);
@@ -695,11 +759,11 @@ export class Customizer {
   }
 
   private imageProps(layer: ImageLayer) {
-    const upload = this.uploads.get(layer.uploadId);
     const quality = el("p", { class: "tt-quality" });
     const updateQuality = () => {
+      const upload = this.uploads.get(layer.uploadId);
       if (!upload) return;
-      const dpi = upload.width / (layer.width * this.area.widthIn);
+      const dpi = imageDpi(layer, upload.width, this.area.widthIn);
       const min = this.config.images.minDpi;
       const level = min > 0 && dpi < min ? "low" : dpi >= Math.max(min, 150) * 1.5 ? "great" : "ok";
       quality.dataset.level = level;
@@ -717,6 +781,29 @@ export class Customizer {
       this.changed(false);
     }, "%");
     this.field(this.t("size", "Size"), size.input, size.out);
+
+    // Crop: zoom into the original and pan. The original upload is never changed;
+    // the crop is saved with the design and applied to the print file.
+    const crop = effectiveCrop(layer.crop);
+    const zoomOf = (c: typeof crop) => Math.round(100 / c.width);
+    const panOf = (pos: number, side: number) => (side >= 1 ? 50 : Math.round((pos / (1 - side)) * 100));
+    let panX = panOf(crop.x, crop.width), panY = panOf(crop.y, crop.height);
+    let zoom = zoomOf(crop);
+    const apply = () => {
+      const side = clamp(100 / zoom, MIN_CROP, 1);
+      const next = { x: (1 - side) * (panX / 100), y: (1 - side) * (panY / 100), width: side, height: side };
+      layer.crop = isFullCrop(next) || side >= 1 ? undefined : next;
+      panXr.input.disabled = panYr.input.disabled = side >= 1;
+      updateQuality();
+      this.changed(false);
+    };
+    const zoomR = this.range(100, Math.round(100 / MIN_CROP), 5, zoom, (v) => ((zoom = v), apply()), "%");
+    const panXr = this.range(0, 100, 1, panX, (v) => ((panX = v), apply()), "%");
+    const panYr = this.range(0, 100, 1, panY, (v) => ((panY = v), apply()), "%");
+    panXr.input.disabled = panYr.input.disabled = zoom <= 100;
+    this.field(this.t("crop_zoom", "Crop zoom"), zoomR.input, zoomR.out);
+    this.field(this.t("crop_x", "Crop left–right"), panXr.input, panXr.out);
+    this.field(this.t("crop_y", "Crop top–bottom"), panYr.input, panYr.out);
     this.props.appendChild(quality);
     this.commonProps(layer);
   }
@@ -790,6 +877,11 @@ export class Customizer {
     this.props.querySelector("textarea")?.select();
   }
 
+  /**
+   * Adds an image right away from the shopper's device (object URL, no
+   * network), then uploads the original in the background. Saving waits for
+   * the upload; the server validates and normalizes it as before.
+   */
   private async uploadImage(file: File) {
     const rules = this.config.images;
     if (file.size > rules.maxFileMb * 1024 * 1024) {
@@ -800,21 +892,77 @@ export class Customizer {
       this.showError(this.t("bad_type", "Upload a PNG, JPEG or WebP image."));
       return;
     }
-    this.setBusy(true, this.t("uploading", "Uploading…"));
+    let width = 0, height = 0;
     try {
-      const res = await this.api.upload(file, this.opts.productId);
-      this.uploads.set(res.uploadId, { url: res.url, width: res.width, height: res.height });
-      const area = this.area;
-      const target = rules.minDpi > 0 ? res.width / (rules.minDpi * area.widthIn) : 0.6;
-      const layer: ImageLayer = { id: uid(), type: "image", uploadId: res.uploadId, x: 0.5, y: 0.4, width: clamp(Math.min(0.6, target), 0.05, 1), rotation: 0 };
-      this.layers().push(layer);
-      this.selectedId = layer.id;
-      this.setBusy(false, this.t("uploaded", "Image added."));
-      this.changed(true);
-    } catch (err) {
-      this.setBusy(false, "");
-      this.showError((err as Error).message);
+      // Decodes off the main thread and applies the photo's orientation, like the server does.
+      const bmp = await createImageBitmap(file);
+      width = bmp.width;
+      height = bmp.height;
+      bmp.close?.();
+    } catch {
+      this.showError(this.t("bad_image", "We couldn't read that image. Upload a PNG, JPEG or WebP image."));
+      return;
     }
+    if (width > MAX_IMAGE_SIDE || height > MAX_IMAGE_SIDE) {
+      this.showError(this.t("too_big_px", `Images can be at most ${MAX_IMAGE_SIDE}px on each side.`));
+      return;
+    }
+
+    const key = await fileKey(file);
+    let id = this.fileIds.get(key);
+    if (!id || !this.uploads.has(id)) {
+      id = localUploadId();
+      this.uploads.set(id, { url: URL.createObjectURL(file), width, height });
+      this.fileIds.set(key, id);
+      this.startUpload(id, file);
+    }
+    const upload = this.uploads.get(id)!;
+    const area = this.area;
+    const target = rules.minDpi > 0 ? upload.width / (rules.minDpi * area.widthIn) : 0.6;
+    const layer: ImageLayer = { id: uid(), type: "image", uploadId: id, x: 0.5, y: 0.4, width: clamp(Math.min(0.6, target), 0.05, 1), rotation: 0 };
+    this.layers().push(layer);
+    this.selectedId = layer.id;
+    this.setStatus(this.pending.has(id) ? this.t("uploading_bg", "Image added. Uploading it in the background…") : this.t("uploaded", "Image added."));
+    this.changed(true);
+  }
+
+  /** Uploads the original file; when done, layers switch to the server's upload id. */
+  private startUpload(localId: string, file: File) {
+    const entry: PendingUpload = { file, error: null, promise: Promise.resolve() };
+    entry.promise = this.api.upload(file, this.opts.productId).then(
+      (res) => {
+        const local = this.uploads.get(localId);
+        // Keep showing the local copy (already decoded); the server's size wins.
+        this.uploads.set(res.uploadId, { url: local?.url ?? res.url, width: res.width, height: res.height });
+        for (const layers of Object.values(this.doc.areas)) for (const l of layers) if (l.type === "image" && l.uploadId === localId) l.uploadId = res.uploadId;
+        for (const [k, v] of this.fileIds) if (v === localId) this.fileIds.set(k, res.uploadId);
+        this.pending.delete(localId);
+        if (!this.busy && this.status.textContent === this.t("uploading_bg", "Image added. Uploading it in the background…")) this.setStatus(this.t("uploaded", "Image added."));
+        this.renderProps();
+      },
+      (err) => {
+        entry.error = (err as Error).message || this.t("upload_failed", "The image upload failed.");
+        if (!this.busy) this.setStatus(this.t("upload_retry", "The image didn't upload yet. We'll try again when you save."));
+      },
+    );
+    this.pending.set(localId, entry);
+  }
+
+  /** Waits for background uploads (retrying failed ones once). Returns error messages. */
+  private async flushUploads(): Promise<string[]> {
+    const used = new Set<string>();
+    for (const layers of Object.values(this.doc.areas)) for (const l of layers) if (l.type === "image") used.add(l.uploadId);
+    for (const [id, p] of [...this.pending]) {
+      if (!used.has(id)) continue;
+      if (p.error) this.startUpload(id, p.file);
+    }
+    const waiting = [...this.pending].filter(([id]) => used.has(id));
+    if (!waiting.length) return [];
+    this.setStatus(this.t("uploading", "Uploading…"));
+    await Promise.all(waiting.map(([, p]) => p.promise));
+    return [...this.pending]
+      .filter(([id]) => used.has(id))
+      .map(([, p]) => `${this.t("upload_failed", "The image upload failed.")} ${p.error ?? ""}`.trim());
   }
 
   private removeLayer(id: string) {
@@ -935,6 +1083,19 @@ export class Customizer {
   private realisticGrid(images: number) {
     const grid = el("div", { class: "tt-dialog__grid tt-dialog__grid--photos" });
     const captions = [this.t("mockup_personalized", "Your personalization"), this.t("mockup_other_side", "Other side")];
+    const kit = this.kit;
+    if (kit) {
+      // Drawn in the browser from the kit: instant, and exactly what the stage shows.
+      for (let i = 0; i < Math.min(images, kit.sideCount); i++) {
+        const fig = el("figure", { class: "tt-dialog__item tt-photo" });
+        const c = el("canvas", { class: "tt-photo__img", role: "img", "aria-label": `${captions[i] ?? ""}: ${this.t("mockup_alt", "product photo preview")}` });
+        kit.render(i, this.layers(kit.manifest.area.id), this.canvasImage, c);
+        fig.appendChild(c);
+        if (captions[i]) fig.appendChild(el("figcaption", {}, captions[i]));
+        grid.appendChild(fig);
+      }
+      return grid;
+    }
     for (let i = 0; i < images; i++) {
       const fig = el("figure", { class: "tt-dialog__item tt-photo is-loading" });
       const status = el("p", { class: "tt-photo__status", role: "status" }, this.t("mockup_loading", "Creating your preview…"));
@@ -1121,6 +1282,14 @@ export class Customizer {
   }
 
   private async save(): Promise<boolean> {
+    if (this.busy) return false;
+    this.setBusy(true, "");
+    const failed = await this.flushUploads();
+    this.setBusy(false, "");
+    if (failed.length) {
+      this.showError(failed);
+      return false;
+    }
     const problems = this.validate();
     if (problems.length) {
       this.showError(problems);
@@ -1226,6 +1395,8 @@ export class Customizer {
       if (!id || id === this.variantId) return;
       this.variantId = id;
       this.renderStage();
+      // Browser preview: fetch this variant's photo colours once, then redraw.
+      void this.kit?.setVariant(id).then(() => this.drawKit(), () => undefined);
     };
     this.form?.addEventListener("change", (e) => {
       const t = e.target as HTMLInputElement | HTMLSelectElement;
@@ -1303,4 +1474,26 @@ if (typeof window !== "undefined") {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
   else run();
   document.addEventListener("shopify:section:load", (e) => initCustomizers(e.target as ParentNode));
+}
+
+/** Identifies a picked file by its content, so picking it twice reuses one upload. */
+async function fileKey(file: File) {
+  try {
+    if (crypto?.subtle) {
+      const bytes =
+        typeof file.arrayBuffer === "function"
+          ? await file.arrayBuffer()
+          : await new Promise<ArrayBuffer>((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => resolve(r.result as ArrayBuffer);
+              r.onerror = () => reject(r.error);
+              r.readAsArrayBuffer(file);
+            });
+      const hash = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+      return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+  } catch {
+    // fall through
+  }
+  return `${file.name}|${file.size}|${file.lastModified}`;
 }
