@@ -8,7 +8,10 @@
 // burst of previews can't starve the app.
 
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import sharp from "sharp";
+import { KIT_VERSION, encodeKitMap, type KitManifest, type KitMap } from "../studio/mockup/kit";
+import { buildKitBase, buildKitHighlights, buildKitMap, kitArtWidth, kitSize, KitUnsupportedError } from "../studio/mockup/kit.server";
 import db from "../db.server";
 import { loadView, MOCKUP_ENGINE_VERSION, renderMockup, type LoadedView, type PrintAreaGeometry } from "../studio/mockup/render.server";
 import { surfaceWindow, type MockupViewConfig } from "../studio/mockup/view";
@@ -93,6 +96,7 @@ interface LiveContext {
   loaded: LoadedView;
   printAreas: Record<string, PrintAreaGeometry>;
   masters: Record<string, Buffer>;
+  masterSizes: Record<string, { width: number; height: number }>;
   areas: PrintArea[];
   zones: PersonalizationZone[];
   dpi: number;
@@ -200,6 +204,11 @@ async function buildContext(shop: string, src: NonNullable<Awaited<ReturnType<ty
     if (!layer) throw new Error(`no master for area ${s.printAreaKey}`);
     masters[s.printAreaKey] ??= await readVerified(layer.file, `Artwork master ${s.printAreaKey}`);
   }
+  const masterSizes: Record<string, { width: number; height: number }> = {};
+  for (const [k, b] of Object.entries(masters)) {
+    const meta = await sharp(b).metadata();
+    masterSizes[k] = { width: meta.width ?? 0, height: meta.height ?? 0 };
+  }
 
   // Shopify variant -> product base variant -> fill colours.
   const baseVariants = new Map(version.productBase.variants.map((v) => [v.id, v]));
@@ -217,6 +226,7 @@ async function buildContext(shop: string, src: NonNullable<Awaited<ReturnType<ty
     loaded,
     printAreas,
     masters,
+    masterSizes,
     areas: compiled.areas,
     zones: compiled.zones,
     dpi: compiled.dpi,
@@ -309,4 +319,125 @@ export async function renderLiveMockup(req: LiveMockupRequest): Promise<{ image:
     });
   });
   return { image, mimeType: "image/jpeg", etag: `"${key.slice(0, 32)}"` };
+}
+
+// ---------------------------------------------------------------------------
+// Client-side preview kit (see app/studio/mockup/kit.ts)
+// ---------------------------------------------------------------------------
+//
+// Instead of a server render per edit, the storefront downloads this kit once
+// per product (and one base image per variant colour) and composites the
+// customer's personalization in the browser. The server render above stays as
+// the fallback for browsers that can't run the kit.
+
+/** Longest side of the browser preview. */
+export const LIVE_KIT_SIZE = 1000;
+const KIT_CACHE_MAX = 8;
+
+interface BuiltKitSide {
+  map: KitMap;
+  mapBytes: Buffer;
+  hl: Buffer | null;
+  areaKey: string;
+}
+interface BuiltKit {
+  manifest: KitManifest;
+  sides: BuiltKitSide[];
+  art: Buffer;
+}
+
+const kits = new Lru<Promise<BuiltKit>>(KIT_CACHE_MAX);
+const kitBases = new Lru<Promise<Buffer>>(KIT_CACHE_MAX * 6);
+
+export function resetLiveKitCaches() {
+  kits.clear();
+  kitBases.clear();
+}
+
+const kitKey = (ctx: LiveContext) => sha256(`${KIT_VERSION}|${MOCKUP_ENGINE_VERSION}|${ctx.key}`).slice(0, 24);
+
+async function buildKit(ctx: LiveContext): Promise<BuiltKit> {
+  const sides: BuiltKitSide[] = [];
+  let areaKey = "";
+  let artWidth = 0;
+  let size = LIVE_KIT_SIZE;
+  for (const s of ctx.sides) {
+    const side = ctx.view.sides.find((x) => x.key === s.sideKey)!;
+    size = kitSize(ctx.loaded, side, LIVE_KIT_SIZE);
+    const { map, surface } = buildKitMap(ctx.loaded, side, ctx.printAreas, ctx.masterSizes, size);
+    if (areaKey && areaKey !== surface.printAreaKey) throw new KitUnsupportedError("sides show different print areas");
+    areaKey = surface.printAreaKey;
+    artWidth = Math.max(artWidth, kitArtWidth(map));
+    const hl = await buildKitHighlights(ctx.loaded, side, size);
+    const hlPng = hl ? await sharp(Buffer.from(hl.data.buffer, hl.data.byteOffset, hl.data.byteLength), { raw: { width: hl.width, height: hl.height, channels: 3 } }).jpeg({ quality: 90, mozjpeg: true, chromaSubsampling: "4:4:4" }).toBuffer() : null;
+    sides.push({ map, mapBytes: gzipSync(encodeKitMap(map), { level: 9 }), hl: hlPng, areaKey });
+  }
+  const area = ctx.areas.find((a) => a.id === areaKey);
+  const geometry = ctx.printAreas[areaKey];
+  if (!area || !geometry) throw new KitUnsupportedError(`print area ${areaKey} is not on the template`);
+  const master = ctx.masters[areaKey];
+  const msize = ctx.masterSizes[areaKey];
+  artWidth = Math.min(artWidth, msize.width);
+  const art = await sharp(master)
+    .resize(artWidth, Math.max(1, Math.round((artWidth * area.heightIn) / area.widthIn)), { fit: "fill", kernel: "lanczos3" })
+    .webp({ quality: 92, alphaQuality: 100 })
+    .toBuffer();
+  return {
+    manifest: {
+      version: KIT_VERSION,
+      key: kitKey(ctx),
+      size,
+      area: { id: area.id, widthIn: area.widthIn, heightIn: area.heightIn, wraps: geometry.wraps === true },
+      artWidth,
+      sides: ctx.sides.map((s, i) => ({ key: s.sideKey, personalized: s.personalized, highlights: sides[i].hl !== null })),
+      lut: ctx.view.curvesLut ?? null,
+    },
+    sides,
+    art,
+  };
+}
+
+async function getKit(shop: string, productId: string) {
+  const ctx = await getContext(shop, productId);
+  if (!ctx) throw new LiveMockupError(404, "A realistic preview isn't available for this product.", { error: "unavailable" });
+  try {
+    const kit = await remember(kits, kitKey(ctx), () => withSlot(() => buildKit(ctx)));
+    return { ctx, kit };
+  } catch (err) {
+    if (err instanceof KitUnsupportedError) throw new LiveMockupError(404, "The browser preview isn't available for this product.", { error: "kit_unsupported" });
+    throw err;
+  }
+}
+
+/** The kit manifest: what the storefront needs before fetching the image parts. */
+export async function liveMockupKit(shop: string, productId: string): Promise<KitManifest> {
+  return (await getKit(shop, productId)).kit.manifest;
+}
+
+export type KitPart = "map" | "hl" | "base" | "art";
+
+/** One binary part of the kit. Parts are immutable for a given manifest key. */
+export async function liveMockupKitPart(req: { shop: string; productId: string; part: KitPart; side: number; variantId: string | null }) {
+  const { ctx, kit } = await getKit(req.shop, req.productId);
+  if (req.part === "art") return { bytes: kit.art, mimeType: "image/webp", key: kit.manifest.key };
+  const side = kit.sides[req.side];
+  const s = ctx.sides[req.side];
+  if (!side || !s) throw new LiveMockupError(404, "No such preview image.", { error: "unavailable" });
+  if (req.part === "map") return { bytes: side.mapBytes, mimeType: "application/octet-stream", key: kit.manifest.key };
+  if (req.part === "hl") {
+    if (!side.hl) throw new LiveMockupError(404, "No highlights.", { error: "none" });
+    return { bytes: side.hl, mimeType: "image/jpeg", key: kit.manifest.key };
+  }
+  const colours = (req.variantId && ctx.coloursByVariant.get(req.variantId)) || ctx.defaultColours;
+  const key = sha256(canonicalJson({ kit: kit.manifest.key, side: s.sideKey, colours }));
+  const viewSide = ctx.view.sides.find((x) => x.key === s.sideKey)!;
+  const bytes = await remember(kitBases, key, () =>
+    withSlot(async () => {
+      const base = await buildKitBase(ctx.loaded, viewSide, colours, kit.manifest.size);
+      return sharp(Buffer.from(base.data.buffer, base.data.byteOffset, base.data.byteLength), { raw: { width: base.width, height: base.height, channels: 3 } })
+        .jpeg({ quality: 92, mozjpeg: true, chromaSubsampling: "4:4:4" })
+        .toBuffer();
+    }),
+  );
+  return { bytes, mimeType: "image/jpeg", key: key.slice(0, 32) };
 }

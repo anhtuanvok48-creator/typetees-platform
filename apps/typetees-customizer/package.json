@@ -35,7 +35,9 @@
     "studio:job-pilot": "esbuild scripts/studio/mockup-job-pilot.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-job-pilot.mjs --log-level=warning && node node_modules/.cache/studio-job-pilot.mjs",
     "studio:benchmark": "esbuild scripts/studio/benchmark-mockups.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-benchmark-mockups.mjs --log-level=warning && node node_modules/.cache/studio-benchmark-mockups.mjs",
     "studio:artwork": "esbuild scripts/studio/artwork.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-artwork.mjs --log-level=warning && node --env-file=.env node_modules/.cache/studio-artwork.mjs",
-    "studio:mug-readiness": "esbuild scripts/studio/m6-mug-readiness.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-mug-readiness.mjs --log-level=warning && node --env-file=.env node_modules/.cache/studio-mug-readiness.mjs"
+    "studio:mug-readiness": "esbuild scripts/studio/m6-mug-readiness.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-mug-readiness.mjs --log-level=warning && node --env-file=.env node_modules/.cache/studio-mug-readiness.mjs",
+    "studio:kit-parity": "esbuild scripts/studio/kit-parity.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-kit-parity.mjs --log-level=warning && node node_modules/.cache/studio-kit-parity.mjs",
+    "studio:preview-harness": "esbuild scripts/studio/preview-harness.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/studio-preview-harness.mjs --log-level=warning && node node_modules/.cache/studio-preview-harness.mjs"
   },
   "type": "module",
   "engines": {

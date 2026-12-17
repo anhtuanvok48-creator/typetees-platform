@@ -276,6 +276,35 @@ export function mockupInputHash(input: {
 }
 
 export async function renderMockup(input: MockupRenderInput): Promise<MockupRenderResult> {
+  const c = await compositeMockup(input);
+  const { view } = input.loaded;
+  const canvasRaster = c.raster;
+  const t2 = performance.now();
+  let p = sharp(Buffer.from(canvasRaster.data.buffer, canvasRaster.data.byteOffset, canvasRaster.data.byteLength), {
+    raw: { width: canvasRaster.width, height: canvasRaster.height, channels: 3 },
+  })
+    .resize(view.output.size, view.output.size, { kernel: "lanczos3" })
+    .toColourspace("srgb");
+  p = view.output.format === "webp" ? p.webp({ quality: view.output.quality }) : p.jpeg({ quality: view.output.quality, mozjpeg: true });
+  const image = await p.toBuffer();
+  const t3 = performance.now();
+
+  return {
+    image,
+    format: view.output.format,
+    width: view.output.size,
+    height: view.output.size,
+    sideKey: c.sideKey,
+    inputHash: c.inputHash,
+    timings: { prepareMs: c.prepareMs, compositeMs: c.compositeMs, encodeMs: Math.round(t3 - t2) },
+  };
+}
+
+/**
+ * The composited square (RGB, native canvas resolution) before resizing and
+ * encoding. renderMockup encodes it; tests compare against it directly.
+ */
+export async function compositeMockup(input: MockupRenderInput) {
   const { loaded } = input;
   const { view } = loaded;
   const side = input.sideKey ? view.sides.find((s) => s.key === input.sideKey) : view.sides[0];
@@ -334,23 +363,11 @@ export async function renderMockup(input: MockupRenderInput): Promise<MockupRend
   if (view.curvesLut) applyLut(canvasRaster, view.curvesLut);
   if (side.mirror) flopInPlace(canvasRaster);
   const t2 = performance.now();
-
-  let p = sharp(Buffer.from(canvasRaster.data.buffer, canvasRaster.data.byteOffset, canvasRaster.data.byteLength), {
-    raw: { width: canvasRaster.width, height: canvasRaster.height, channels: 3 },
-  })
-    .resize(view.output.size, view.output.size, { kernel: "lanczos3" })
-    .toColourspace("srgb");
-  p = view.output.format === "webp" ? p.webp({ quality: view.output.quality }) : p.jpeg({ quality: view.output.quality, mozjpeg: true });
-  const image = await p.toBuffer();
-  const t3 = performance.now();
-
   return {
-    image,
-    format: view.output.format,
-    width: view.output.size,
-    height: view.output.size,
+    raster: canvasRaster,
     sideKey: side.key,
     inputHash: mockupInputHash({ view, assetShas: loaded.assetShas, masterShas, printAreas: input.printAreas, sideKey: side.key, colours }),
-    timings: { prepareMs: Math.round(t1 - t0), compositeMs: Math.round(t2 - t1), encodeMs: Math.round(t3 - t2) },
+    prepareMs: Math.round(t1 - t0),
+    compositeMs: Math.round(t2 - t1),
   };
 }

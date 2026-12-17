@@ -9,7 +9,9 @@ import { sampleView } from "../studio/mockup/test-fixtures";
 import { parseMockupView } from "../studio/mockup/view";
 import { storeStudioFile } from "./files.server";
 import { viewConfigSha256 } from "./studio-mockups.server";
-import { LiveMockupError, liveMockupInfo, orderSides, renderLiveMockup, resetLiveMockupCaches } from "./studio-live-mockups.server";
+import { LiveMockupError, liveMockupInfo, liveMockupKit, liveMockupKitPart, orderSides, renderLiveMockup, resetLiveKitCaches, resetLiveMockupCaches } from "./studio-live-mockups.server";
+import { gunzipSync } from "node:zlib";
+import { decodeKitMap, KIT_UV_EMPTY } from "../studio/mockup/kit";
 import type { PersonalizationZone, PrintArea } from "../customizer/schema";
 
 setupHarness();
@@ -126,7 +128,10 @@ async function pixelOf(image: Buffer, x: number, y: number) {
   return [data[i], data[i + 1], data[i + 2]];
 }
 
-beforeEach(() => resetLiveMockupCaches());
+beforeEach(() => {
+  resetLiveMockupCaches();
+  resetLiveKitCaches();
+});
 
 describe("realistic mockup preview", () => {
   it("is available only for Studio products with a mockup template", async () => {
@@ -186,5 +191,41 @@ describe("live stage drafts", () => {
     expect(named.etag).not.toBe(empty.etag);
     // Same normalized sample as a full render.
     expect((await render({ fields: { name: "MAYA" } })).image.equals(named.image)).toBe(true);
+  });
+});
+
+describe("browser preview kit", () => {
+  const part = (p: "map" | "hl" | "base" | "art", over: Partial<Parameters<typeof liveMockupKitPart>[0]> = {}) =>
+    liveMockupKitPart({ shop: SHOP, productId: PRODUCT, part: p, side: 0, variantId: BLACK, ...over });
+
+  it("serves a manifest and immutable parts for Studio products only, storing nothing", async () => {
+    await expect(liveMockupKit(SHOP, PRODUCT)).rejects.toMatchObject({ status: 404 });
+    await studioProduct();
+    const files = await h.client.storedFile.count();
+    const m = await liveMockupKit(SHOP, PRODUCT);
+    expect(m).toMatchObject({ version: 1, area: { id: "wrap", wraps: true }, sides: [{ key: "left-panel", personalized: true, highlights: false }, { key: "right-panel", personalized: false, highlights: false }] });
+    expect(m.size).toBe(48); // the 48 px square of the 64x48 fixture, never enlarged
+    expect((await liveMockupKit(SHOP, PRODUCT)).key).toBe(m.key);
+
+    const map = decodeKitMap(gunzipSync((await part("map")).bytes));
+    expect(map.size).toBe(48);
+    expect(map.u.some((u) => u !== KIT_UV_EMPTY)).toBe(true);
+    const art = await sharp((await part("art")).bytes).metadata();
+    expect(art.format).toBe("webp");
+    // The fixture's highlights layer is empty, so the manifest says there is none.
+    await expect(part("hl")).rejects.toMatchObject({ status: 404 });
+    expect(await h.client.storedFile.count()).toBe(files);
+    await expect(part("map", { side: 7 })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("gives each variant its own base photo colours", async () => {
+    await studioProduct();
+    const black = await part("base");
+    const navy = await part("base", { variantId: NAVY });
+    expect(black.key).not.toBe(navy.key);
+    // Handle sits at the left of the unmirrored square (x 0..7 of 48).
+    const [b, n] = [await pixelOf(black.bytes, 3, 24), await pixelOf(navy.bytes, 3, 24)];
+    expect(b[0]).toBeLessThan(60);
+    expect(n[2]).toBeGreaterThan(n[0]);
   });
 });
