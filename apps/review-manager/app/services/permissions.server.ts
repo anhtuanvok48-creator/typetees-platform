@@ -55,6 +55,9 @@ export async function checkPermissions(graphql: AdminGraphql): Promise<Permissio
     if (err instanceof ShopifyError && err.kind === "protected_data") {
       report.protectedData = "not_granted";
       report.protectedDataDetail = "Enable protected customer data (Level 1 + email and name) in the Dev Dashboard.";
+    } else if (err instanceof ShopifyError && err.kind === "access_denied") {
+      report.protectedData = "not_granted";
+      report.protectedDataDetail = err.message;
     } else throw err;
   }
   return report;

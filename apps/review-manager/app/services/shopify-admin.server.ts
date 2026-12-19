@@ -3,6 +3,8 @@
 // Every failure is turned into a ShopifyError with a kind, so callers can fail
 // closed (spec 9.3: "Shopify API unavailable: fail safely; never assume eligibility").
 
+import { log } from "./logger.server";
+
 export type AdminGraphql = (query: string, options?: { variables?: Record<string, unknown> }) => Promise<Response>;
 
 export type ShopifyErrorKind =
@@ -45,7 +47,15 @@ export async function gql<T>(graphql: AdminGraphql, query: string, variables?: R
     const errors = body && Array.isArray((body as { errors?: unknown }).errors) ? ((body as { errors: GraphqlError[] }).errors) : null;
     if (errors) throw new ShopifyError(classifyGraphqlErrors(errors), "Shopify GraphQL error");
     const status = (err as { response?: { code?: number } }).response?.code;
+    // Diagnostics only: error class, HTTP status and Shopify's message. No tokens or customer data.
+    const thrownStatus = err instanceof Response ? err.status : undefined;
+    const shopifyErrors = body && typeof (body as { errors?: unknown }).errors === "string" ? String((body as { errors: string }).errors).slice(0, 300) : undefined;
+    log.warn("shopify.graphql_failed", { errName: (err as Error)?.name ?? typeof err, errMessage: String((err as Error)?.message ?? "").slice(0, 300), status, thrownStatus, shopifyErrors });
     if (status === 401 || status === 403) throw new ShopifyError("access_denied", `Shopify refused the request (${status})`);
+    // The client can also throw a plain Error carrying Shopify's message (e.g. a missing scope).
+    const message = String((err as Error)?.message ?? "");
+    const kind = classifyGraphqlErrors([{ message }]);
+    if (kind === "access_denied" || kind === "protected_data") throw new ShopifyError(kind, message.slice(0, 300));
     throw new ShopifyError("unavailable", "Shopify request failed");
   }
   if (!res.ok) throw new ShopifyError(res.status >= 500 || res.status === 429 ? "unavailable" : "access_denied", `Shopify HTTP ${res.status}`);

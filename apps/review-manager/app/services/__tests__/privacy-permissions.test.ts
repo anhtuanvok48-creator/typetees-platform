@@ -53,6 +53,17 @@ describe("permission check (M1 acceptance)", () => {
     expect(r.protectedData).toBe("not_granted");
   });
 
+  it("reports a thrown missing-scope error (customer field needs read_customers) instead of failing the page", async () => {
+    h.graphql.mockImplementation(async (q: string) => {
+      if (q.includes("ReviewAppScopes")) return json({ data: { currentAppInstallation: { accessScopes: [{ handle: "read_orders" }, { handle: "read_products" }, { handle: "write_app_proxy" }] } } });
+      throw new Error("Access denied for customer field. Required access: `read_customers` access scope.");
+    });
+    const r = await checkPermissions(h.graphql);
+    expect(r.missingRequired).toEqual([]);
+    expect(r.protectedData).toBe("not_granted");
+    expect(r.protectedDataDetail).toMatch(/read_customers/);
+  });
+
   it("accepts write scopes as implying read, and confirms protected data with a real order", async () => {
     h.graphql.mockImplementation(async (q: string) =>
       q.includes("ReviewAppScopes")
