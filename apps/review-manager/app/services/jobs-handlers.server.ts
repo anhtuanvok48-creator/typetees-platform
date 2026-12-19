@@ -31,7 +31,7 @@ export async function runJob(job: Job) {
   switch (job.type) {
     case "sync_order": {
       const orderId = gidFrom(job.payload, "orderId");
-      const graphql = await adminGraphqlFor(job.shop);
+      const graphql = await adminGraphqlFor(job.shop).catch(rethrow);
       const order = await fetchOrderById(graphql, orderId).catch(rethrow);
       if (order) await upsertOrder(order);
       else log.warn("sync.order_not_found", { orderId });
@@ -40,7 +40,7 @@ export async function runJob(job: Job) {
     }
     case "sync_product": {
       const productId = gidFrom(job.payload, "productId");
-      const graphql = await adminGraphqlFor(job.shop);
+      const graphql = await adminGraphqlFor(job.shop).catch(rethrow);
       const product = await fetchProductById(graphql, productId).catch(rethrow);
       if (product) await upsertProduct(product);
       else await markProductDeleted(productId);
@@ -48,7 +48,7 @@ export async function runJob(job: Job) {
       return;
     }
     case "backfill_products": {
-      const graphql = await adminGraphqlFor(job.shop);
+      const graphql = await adminGraphqlFor(job.shop).catch(rethrow);
       let n = 0;
       try {
         for await (const p of fetchAllProducts(graphql)) {

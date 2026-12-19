@@ -127,6 +127,15 @@ describe("webhooks (spec 8.4)", () => {
     expect(ev.lastError).toMatch(/protected_data/);
   });
 
+  it("a delivery for a shop without an installed session fails at once instead of retrying", async () => {
+    const { adminGraphqlFor } = await import("../admin-client.server");
+    vi.mocked(adminGraphqlFor).mockRejectedValueOnce(new ShopifyError("access_denied", "app is not installed on shop.myshopify.com"));
+    await receiveWebhook({ webhookId: "w9", shop: "shop.myshopify.com", topic: "ORDERS_UPDATED", payload: { id: 1001 } });
+    await drain();
+    expect((await h.client.job.findFirstOrThrow()).status).toBe("dead");
+    expect((await h.client.webhookEvent.findFirstOrThrow()).lastError).toMatch(/not installed/);
+  });
+
   it("product create/update syncs; delete keeps the product row as DELETED", async () => {
     shopifyReturns(null);
     await receiveWebhook({ webhookId: "p1", shop: SHOP, topic: "PRODUCTS_UPDATE", payload: { id: 500 } });

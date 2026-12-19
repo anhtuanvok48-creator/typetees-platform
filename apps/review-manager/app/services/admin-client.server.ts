@@ -2,9 +2,15 @@
 // offline session for the shop. Isolated here so tests can replace it.
 
 import { unauthenticated } from "../shopify.server";
-import type { AdminGraphql } from "./shopify-admin.server";
+import { ShopifyError, type AdminGraphql } from "./shopify-admin.server";
 
 export async function adminGraphqlFor(shop: string): Promise<AdminGraphql> {
-  const { admin } = await unauthenticated.admin(shop);
-  return admin.graphql as unknown as AdminGraphql;
+  try {
+    const { admin } = await unauthenticated.admin(shop);
+    return admin.graphql as unknown as AdminGraphql;
+  } catch (err) {
+    // No stored session: the shop never installed the app or uninstalled it. Retrying can't help.
+    if (/could not find a session/i.test(String((err as Error)?.message))) throw new ShopifyError("access_denied", `app is not installed on ${shop}`);
+    throw err;
+  }
 }
