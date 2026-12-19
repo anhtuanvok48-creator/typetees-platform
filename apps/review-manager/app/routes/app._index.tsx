@@ -6,6 +6,12 @@ import { enqueue } from "../models/jobs.server";
 import { checkPermissions, type PermissionReport } from "../services/permissions.server";
 import { ShopifyError, type AdminGraphql } from "../services/shopify-admin.server";
 import { checkOrder } from "../services/order-check.server";
+import { readDevOutbox, selectedTransportName } from "../services/email/transport.server";
+
+function maskEmail(e: string) {
+  const [u, d] = e.split("@");
+  return `${(u ?? "").slice(0, 1)}***@${d ?? ""}`;
+}
 
 // M1 admin page: what Shopify granted, and what has been synced. The review
 // dashboard (spec 4.1) replaces this as the home page in M4.
@@ -27,7 +33,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     db.webhookEvent.count({ where: { status: "FAILED" } }),
     db.job.count({ where: { status: "dead" } }),
   ]);
-  return { permissions, permissionError, counts: { products, orders, orderItems, webhooks, failedWebhooks, deadJobs } };
+  const emailTransport = selectedTransportName();
+  // Dev service only (ALLOW_DEV_OUTBOX): codes shown here so the flow can be tested before Resend exists.
+  const outbox = (await readDevOutbox()).map((m) => ({ at: m.at, to: maskEmail(m.to), subject: m.subject, text: m.text }));
+  return { permissions, permissionError, emailTransport, outbox, counts: { products, orders, orderItems, webhooks, failedWebhooks, deadJobs } };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -44,7 +53,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function SetupPage() {
-  const { permissions, permissionError, counts } = useLoaderData<typeof loader>();
+  const data = useLoaderData<typeof loader>();
+  const { permissions, permissionError, counts } = data;
   const fetcher = useFetcher<typeof action>();
   const check = useFetcher<typeof action>();
   const checked = check.data && "intent" in check.data && check.data.intent === "check_order" ? check.data.result : null;
@@ -95,6 +105,24 @@ export default function SetupPage() {
         </check.Form>
         {checked && !checked.ok && <s-banner tone="critical">{checked.error}</s-banner>}
         {checked && checked.ok && <pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{JSON.stringify(checked.order, null, 2)}</pre>}
+      </s-section>
+      <s-section heading="Email">
+        <s-paragraph>
+          Transport: <strong>{data.emailTransport}</strong>
+          {data.emailTransport === "none" && " (no emails are sent until RESEND_API_KEY is set)"}
+        </s-paragraph>
+        {data.emailTransport === "dev_outbox" && (
+          <s-stack gap="base">
+            <s-paragraph>Dev outbox (test only, newest first). Not available in production.</s-paragraph>
+            {data.outbox.length === 0 && <s-paragraph>No messages yet.</s-paragraph>}
+            {data.outbox.map((m) => (
+              <s-box key={m.at + m.subject} padding="base" borderWidth="base" borderRadius="base">
+                <s-text type="strong">{m.subject}</s-text> · {m.to} · {new Date(m.at).toLocaleString()}
+                <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, margin: 0 }}>{m.text}</pre>
+              </s-box>
+            ))}
+          </s-stack>
+        )}
       </s-section>
     </s-page>
   );
