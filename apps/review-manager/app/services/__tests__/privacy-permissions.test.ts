@@ -48,14 +48,14 @@ describe("permission check (M1 acceptance)", () => {
         : json({ errors: [{ message: "This app is not approved to access the Order object." }] }),
     );
     const r = await checkPermissions(h.graphql);
-    expect(r.missingRequired).toEqual(["read_products"]);
+    expect(r.missingRequired).toEqual(["read_customers", "read_products"]);
     expect(r.missingOptional).toEqual(["read_all_orders", "write_products"]);
     expect(r.protectedData).toBe("not_granted");
   });
 
   it("reports a thrown missing-scope error (customer field needs read_customers) instead of failing the page", async () => {
     h.graphql.mockImplementation(async (q: string) => {
-      if (q.includes("ReviewAppScopes")) return json({ data: { currentAppInstallation: { accessScopes: [{ handle: "read_orders" }, { handle: "read_products" }, { handle: "write_app_proxy" }] } } });
+      if (q.includes("ReviewAppScopes")) return json({ data: { currentAppInstallation: { accessScopes: [{ handle: "read_orders" }, { handle: "read_products" }, { handle: "write_app_proxy" }, { handle: "read_customers" }] } } });
       throw new Error("Access denied for customer field. Required access: `read_customers` access scope.");
     });
     const r = await checkPermissions(h.graphql);
@@ -67,7 +67,7 @@ describe("permission check (M1 acceptance)", () => {
   it("accepts write scopes as implying read, and confirms protected data with a real order", async () => {
     h.graphql.mockImplementation(async (q: string) =>
       q.includes("ReviewAppScopes")
-        ? json({ data: { currentAppInstallation: { accessScopes: [{ handle: "write_orders" }, { handle: "read_products" }, { handle: "write_app_proxy" }] } } })
+        ? json({ data: { currentAppInstallation: { accessScopes: [{ handle: "write_orders" }, { handle: "read_products" }, { handle: "write_app_proxy" }, { handle: "read_customers" }] } } })
         : json({ data: { orders: { nodes: [{ id: "gid://shopify/Order/1", email: "a@b.co", customer: { firstName: "A" } }] } } }),
     );
     const r = await checkPermissions(h.graphql);

@@ -4,7 +4,8 @@
 
 import { gql, ShopifyError, type AdminGraphql } from "./shopify-admin.server";
 
-export const REQUIRED_SCOPES = ["read_orders", "read_products", "write_app_proxy"] as const;
+// read_customers: Shopify requires it to read order.customer (the display name source, decision 0003).
+export const REQUIRED_SCOPES = ["read_customers", "read_orders", "read_products", "write_app_proxy"] as const;
 export const OPTIONAL_SCOPES = ["read_all_orders", "write_products"] as const;
 
 const SCOPES_QUERY = /* GraphQL */ `

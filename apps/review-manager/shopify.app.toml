@@ -9,8 +9,9 @@ embedded = true
 name = "Typetees Review Manager (dev)"
 
 [access_scopes]
-# Minimum needed (spec 8.2). read_all_orders and write_products only after owner approval.
-scopes = "read_orders,read_products,write_app_proxy"
+# Minimum needed (spec 8.2). read_customers: Shopify requires it for order.customer (first/last name);
+# approved by Ryan 2026-12-19. read_all_orders and write_products only after owner approval.
+scopes = "read_customers,read_orders,read_products,write_app_proxy"
 
 [webhooks]
 api_version = "2026-10"

@@ -4,7 +4,7 @@ vi.hoisted(() => {
   process.env.SHOPIFY_API_KEY = "test-key";
   process.env.SHOPIFY_API_SECRET = "test-secret-for-hmac";
   process.env.SHOPIFY_APP_URL = "https://reviews.test";
-  process.env.SCOPES = "read_orders,read_products,write_app_proxy";
+  process.env.SCOPES = "read_customers,read_orders,read_products,write_app_proxy";
 });
 import { h, setupHarness, SHOP } from "../../test/harness";
 import { createHmac } from "node:crypto";
