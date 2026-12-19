@@ -1,0 +1,47 @@
+# DEVELOPMENT app: Typetees Review Manager on typetees-development.myshopify.com.
+# Separate app from the Typetees Customizer (decision 0002). Runs on Railway
+# (project typetees, environment development, service review-manager-dev).
+# Protected customer data (Level 1 + email + name) is enabled in the Dev Dashboard.
+
+client_id = "146a5f943265dfbe39cb0b5a83867bc5"
+application_url = "https://review-manager-dev-development.up.railway.app"
+embedded = true
+name = "Typetees Review Manager (dev)"
+
+[access_scopes]
+# Minimum needed (spec 8.2). read_customers: Shopify requires it for order.customer (first/last name);
+# approved by Ryan 2026-12-19. read_all_orders and write_products only after owner approval.
+scopes = "read_customers,read_orders,read_products,write_app_proxy"
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks"
+  topics = [
+    "orders/create",
+    "orders/updated",
+    "refunds/create",
+    "products/create",
+    "products/update",
+    "products/delete",
+    "app/uninstalled",
+    "app/scopes_update",
+  ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/compliance"
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+
+# Storefront -> app: https://{shop}/apps/reviews/* is proxied to {application_url}/proxy/*
+# (the Customizer app keeps /apps/typetees).
+[app_proxy]
+url = "https://review-manager-dev-development.up.railway.app/proxy"
+prefix = "apps"
+subpath = "reviews"
+
+[auth]
+redirect_urls = [ "https://review-manager-dev-development.up.railway.app/auth/callback" ]
+
+[build]
+automatically_update_urls_on_dev = false

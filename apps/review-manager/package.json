@@ -1,0 +1,56 @@
+{
+  "name": "typetees-review-manager",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-router build && npm run build:worker",
+    "build:worker": "esbuild app/worker.main.ts --bundle --platform=node --format=esm --packages=external --outfile=build/worker/index.js --log-level=warning",
+    "dev": "shopify app dev",
+    "deploy": "shopify app deploy",
+    "config:use": "shopify app config use",
+    "start": "node server/index.mjs ./build/server/index.js",
+    "worker": "node build/worker/index.js",
+    "setup": "prisma generate && prisma migrate deploy",
+    "docker-start": "npm run setup && npm run start",
+    "typecheck": "react-router typegen && tsc --noEmit",
+    "test": "vitest run",
+    "prisma": "prisma",
+    "shopify": "shopify",
+    "db:dev": "node -e \"require('fs').mkdirSync('.data',{recursive:true})\" && pglite-server --db=.data/dev-postgres --port=5434 --max-connections=8"
+  },
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "@react-router/dev": "7.18.7",
+    "@react-router/express": "7.18.7",
+    "@react-router/fs-routes": "7.18.7",
+    "@react-router/node": "7.18.7",
+    "@shopify/app-bridge-react": "4.3.1",
+    "@shopify/shopify-app-react-router": "4.0.6",
+    "@shopify/shopify-app-session-storage-prisma": "11.0.6",
+    "compression": "^1.8.2",
+    "express": "^4.22.3",
+    "isbot": "^5.1.31",
+    "prisma": "6.19.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router": "7.18.7",
+    "vite-tsconfig-paths": "^5.1.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-socket": "0.3.3",
+    "@shopify/polaris-types": "2.0.0",
+    "@types/compression": "^1.8.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.18.8",
+    "@types/react": "^18.3.25",
+    "@types/react-dom": "^18.3.7",
+    "esbuild": "^0.25.0",
+    "typescript": "5.9.3",
+    "vite": "6.4.6",
+    "vitest": "5.1.2"
+  }
+}
