@@ -70,8 +70,8 @@ Environment: Dev App "Typetees Review Manager" (client id 146a5f94…, released 
 3. **Jobs for a shop with no session retried to max attempts.** Fixed in `a9e0c9c` (permanent failure with the reason); confirmed live 04:34.
 
 ### Open items (do not block M1)
-- **Dev Postgres variables:** the `postgres` service's stored password variables no longer match the live database password (web-dev uses the working one). `review-manager-dev` uses web-dev's working credentials with `?schema=review_manager`. The postgres service was not changed; fixing its variables is an owner decision.
-- **Line item title:** eligibility shows the line item name ("Daily Mood Club Mug - Black"), not the product title. Product rows hold the product title; decide in M2/M3 which one the review form shows.
+- **Dev Postgres variables:** the `postgres` service's stored password variables no longer match the live database password (web-dev uses the working one). `review-manager-dev` uses web-dev's working credentials with `?schema=review_manager`. The postgres service was not changed (0005, `docs/infrastructure/REVIEW_MANAGER_RAILWAY.md`).
+- **Line item title:** decided in 0005: the review form shows the product title; the variant may be a secondary line.
 - **Not exercised live:** `products/delete` and the privacy redact webhooks with real data (covered by automated tests).
 - **Test data on the dev store:** order #1014 (tag "TTRM test"), partly refunded and archived. It can stay as a fixture.
 
