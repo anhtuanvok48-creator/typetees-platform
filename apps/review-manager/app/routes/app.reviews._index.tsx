@@ -34,7 +34,7 @@ export default function Reviews() {
         <Form method="get">
           <s-stack gap="base">
             <s-search-field label="Search" labelAccessibilityVisibility="exclusive" name="q" defaultValue={f.q} placeholder="Search text, name, product or order number" />
-            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(150px, 1fr))" gap="base">
+            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
               <s-select label="Status" name="status" value={f.status}>
                 <s-option value="">All</s-option>
                 <s-option value="PENDING">Pending</s-option>
@@ -90,7 +90,7 @@ export default function Reviews() {
                 <s-table-row key={r.id} clickDelegate={`open-${r.id}`}>
                   <s-table-cell>
                     <s-link id={`open-${r.id}`} href={`/app/reviews/${r.id}`}>
-                      {r.excerpt}
+                      {r.excerpt.length > 60 ? `${r.excerpt.slice(0, 60)}…` : r.excerpt}
                     </s-link>
                   </s-table-cell>
                   <s-table-cell>{r.productTitle}</s-table-cell>

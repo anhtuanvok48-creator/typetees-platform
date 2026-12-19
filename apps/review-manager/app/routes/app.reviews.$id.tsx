@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFetcher, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import { actorFrom } from "../lib/admin-actor.server";
@@ -49,6 +49,10 @@ export default function ReviewDetail() {
   const revealed = reveal.data && reveal.data.intent === "reveal_email" ? reveal.data : null;
 
   const [reason, setReason] = useState("");
+  const lastDone = modResult && modResult.ok ? modResult.status : null;
+  useEffect(() => {
+    if (lastDone) setReason("");
+  }, [lastDone]);
   const button = (intent: string, label: string, tone?: "critical") => (
     <s-button
       tone={tone}
@@ -107,7 +111,7 @@ export default function ReviewDetail() {
           </s-stack>
         )}
       </s-section>
-      <s-section heading="Customer and order" slot="aside">
+      <s-section heading="Customer and order">
         <s-stack gap="base">
           <s-text>Shown as: {r.name}</s-text>
           {r.hasEmail ? (
