@@ -1,12 +1,10 @@
 # DEVELOPMENT app: Typetees Review Manager on typetees-development.myshopify.com.
-# Separate app from the Typetees Customizer (decision 0002). Not linked yet:
-#   1. Ryan creates the app in the Shopify Dev Dashboard (custom app, dev store),
-#   2. `shopify app config link` fills client_id, then replace the URLs below,
-#   3. enable protected customer data (Level 1 + email + name) in the Dev Dashboard.
-# The .invalid host can never resolve, so nothing goes live by accident.
+# Separate app from the Typetees Customizer (decision 0002). Runs on Railway
+# (project typetees, environment development, service review-manager-dev).
+# Protected customer data (Level 1 + email + name) is enabled in the Dev Dashboard.
 
-client_id = "REPLACE_WITH_DEV_CLIENT_ID"
-application_url = "https://review-manager-dev.invalid"
+client_id = "146a5f943265dfbe39cb0b5a83867bc5"
+application_url = "https://review-manager-dev-development.up.railway.app"
 embedded = true
 name = "Typetees Review Manager (dev)"
 
@@ -37,12 +35,12 @@ api_version = "2026-10"
 # Storefront -> app: https://{shop}/apps/reviews/* is proxied to {application_url}/proxy/*
 # (the Customizer app keeps /apps/typetees).
 [app_proxy]
-url = "/proxy"
+url = "https://review-manager-dev-development.up.railway.app/proxy"
 prefix = "apps"
 subpath = "reviews"
 
 [auth]
-redirect_urls = [ "https://review-manager-dev.invalid/auth/callback" ]
+redirect_urls = [ "https://review-manager-dev-development.up.railway.app/auth/callback" ]
 
 [build]
 automatically_update_urls_on_dev = false

@@ -5,6 +5,7 @@ import { authenticate } from "../shopify.server";
 import { enqueue } from "../models/jobs.server";
 import { checkPermissions, type PermissionReport } from "../services/permissions.server";
 import { ShopifyError, type AdminGraphql } from "../services/shopify-admin.server";
+import { checkOrder } from "../services/order-check.server";
 
 // M1 admin page: what Shopify granted, and what has been synced. The review
 // dashboard (spec 4.1) replaces this as the home page in M4.
@@ -30,11 +31,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
+  const { session, admin } = await authenticate.admin(request);
   const form = await request.formData();
   if (form.get("intent") === "backfill_products") {
     await enqueue("backfill_products", session.shop, {}, { dedupeKey: "backfill_products" });
     return { queued: true };
+  }
+  if (form.get("intent") === "check_order") {
+    return { intent: "check_order" as const, result: await checkOrder(admin.graphql as unknown as AdminGraphql, form.get("orderNumber")) };
   }
   return { queued: false };
 };
@@ -42,6 +46,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export default function SetupPage() {
   const { permissions, permissionError, counts } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
+  const check = useFetcher<typeof action>();
+  const checked = check.data && "intent" in check.data && check.data.intent === "check_order" ? check.data.result : null;
   return (
     <s-page heading="Typetees Review Manager">
       <s-section heading="Shopify permissions">
@@ -75,7 +81,20 @@ export default function SetupPage() {
             Import all products from Shopify
           </s-button>
         </fetcher.Form>
-        {fetcher.data?.queued && <s-paragraph>Import queued.</s-paragraph>}
+        {fetcher.data && "queued" in fetcher.data && fetcher.data.queued && <s-paragraph>Import queued.</s-paragraph>}
+      </s-section>
+      <s-section heading="Order read check (read-only)">
+        <check.Form method="post">
+          <input type="hidden" name="intent" value="check_order" />
+          <s-stack gap="base">
+            <s-text-field label="Order number" name="orderNumber" placeholder="#1001" />
+            <s-button type="submit" loading={check.state !== "idle" || undefined}>
+              Read order from Shopify
+            </s-button>
+          </s-stack>
+        </check.Form>
+        {checked && !checked.ok && <s-banner tone="critical">{checked.error}</s-banner>}
+        {checked && checked.ok && <pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{JSON.stringify(checked.order, null, 2)}</pre>}
       </s-section>
     </s-page>
   );

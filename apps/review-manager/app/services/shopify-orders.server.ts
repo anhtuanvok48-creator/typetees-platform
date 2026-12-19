@@ -8,7 +8,7 @@ import { normalizeOrderName } from "../lib/ids";
 const MAX_LINE_ITEMS = 100;
 
 // Field list kept to what eligibility and display need (spec 9.2: collect only necessary data).
-// customer / billingAddress names and email are protected customer data (Level 2).
+// customer names and email are protected customer data (Level 2). No address fields are read.
 const ORDER_FIELDS = /* GraphQL */ `
   id
   name
@@ -17,7 +17,6 @@ const ORDER_FIELDS = /* GraphQL */ `
   cancelledAt
   processedAt
   customer { firstName lastName }
-  billingAddress { firstName lastName }
   lineItems(first: ${MAX_LINE_ITEMS}) {
     pageInfo { hasNextPage }
     nodes {
@@ -68,7 +67,6 @@ export interface RawOrder {
   cancelledAt: string | null;
   processedAt: string | null;
   customer: { firstName: string | null; lastName: string | null } | null;
-  billingAddress: { firstName: string | null; lastName: string | null } | null;
   lineItems: Conn<{ id: string; name: string; quantity: number; product: { id: string } | null; image: { url: string } | null }>;
   fulfillments: { status: string; fulfillmentLineItems: Conn<{ quantity: number; lineItem: { id: string } }> }[];
   refunds: { refundLineItems: Conn<{ quantity: number; lineItem: { id: string } }> }[];
@@ -102,10 +100,10 @@ export function toSnapshot(raw: RawOrder): OrderSnapshot {
     fulfilledQuantity: Math.min(fulfilled.get(li.id) ?? 0, li.quantity),
     refundedQuantity: Math.min(refunded.get(li.id) ?? 0, li.quantity),
   }));
-  // Name source (decision 0003): the order's customer, else the billing address.
-  const person = raw.customer?.firstName || raw.customer?.lastName ? raw.customer : raw.billingAddress;
-  const first = person?.firstName ?? null;
-  const last = person?.lastName ?? null;
+  // Name source (decision 0003): the order's customer only. A guest order without a customer
+  // record shows "Verified Customer"; the billing address is not read (it would need Address access).
+  const first = raw.customer?.firstName ?? null;
+  const last = raw.customer?.lastName ?? null;
   return {
     id: raw.id,
     name: raw.name,

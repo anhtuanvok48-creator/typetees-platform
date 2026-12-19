@@ -32,9 +32,9 @@ describe("order mapping from Shopify", () => {
     expect(s.lineItems[0]).toMatchObject({ quantity: 3, fulfilledQuantity: 2, refundedQuantity: 1 });
     expect(s.customerFirstName).toBe("Emily");
   });
-  it("falls back to the billing name when the order has no customer", () => {
-    const s = toSnapshot(rawOrder({ customer: null, billingAddress: { firstName: "Michael", lastName: "Brown" } }) as never);
-    expect([s.customerFirstName, s.customerLastName]).toEqual(["Michael", "Brown"]);
+  it("an order without a customer record has no name (shown as Verified Customer); address is never read", () => {
+    const s = toSnapshot(rawOrder({ customer: null }) as never);
+    expect([s.customerFirstName, s.customerLastName]).toEqual([null, null]);
   });
   it("refuses a partial order (more line items than read) instead of guessing", () => {
     const raw = rawOrder();

@@ -66,7 +66,6 @@ export function rawOrder(over: Partial<Record<string, unknown>> = {}, items: Arr
     cancelledAt: null,
     processedAt: "2026-12-01T10:00:00Z",
     customer: { firstName: "Emily", lastName: "Johnson" },
-    billingAddress: null,
     lineItems: { pageInfo: { hasNextPage: false }, nodes: lineItems },
     fulfillments: [
       {
