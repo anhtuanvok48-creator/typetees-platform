@@ -8,6 +8,8 @@ import { markEvents } from "./webhooks.server";
 import { rebuildAllRatingSummaries, rebuildRatingSummary } from "./rating-summary.server";
 import db from "../db.server";
 import { log } from "./logger.server";
+import { decrypt } from "../lib/crypto.server";
+import { EmailDeliveryError, emailTransport, type EmailMessage } from "./email/transport.server";
 
 export class PermanentJobError extends Error {}
 
@@ -65,6 +67,21 @@ export async function runJob(job: Job) {
       const productId = (job.payload as { productId?: string } | null)?.productId;
       if (productId) await db.$transaction((tx) => rebuildRatingSummary(productId, tx));
       else await rebuildAllRatingSummaries();
+      return;
+    }
+    case "send_email": {
+      // The message is stored encrypted (it may hold a verification code); decrypted only here.
+      const p = job.payload as { message?: string; kind?: string } | null;
+      if (!p?.message) throw new PermanentJobError("job payload has no message");
+      const msg = JSON.parse(decrypt(p.message)) as EmailMessage;
+      const transport = emailTransport();
+      try {
+        await transport.send(msg);
+      } catch (err) {
+        if (err instanceof EmailDeliveryError && err.permanent) throw new PermanentJobError(err.message);
+        throw err;
+      }
+      log.info("email.sent", { kind: p.kind ?? "unknown", transport: transport.name });
       return;
     }
     default:

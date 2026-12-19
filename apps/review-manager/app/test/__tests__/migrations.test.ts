@@ -31,11 +31,13 @@ describe("migrations (spec 7.2: versioned, recoverable)", () => {
     }
   });
 
-  it("down.sql fully reverses the baseline", async () => {
+  it("the down.sql files, newest first, fully reverse every migration", async () => {
     const db = await createTestDb();
     try {
       await db.pg.exec(`CREATE TABLE "_prisma_migrations" ("migration_name" text)`);
-      await db.pg.exec(readFileSync(path.join(ROOT, "prisma/migrations/20261219120000_review_manager_baseline/down.sql"), "utf8"));
+      const dir = path.join(ROOT, "prisma/migrations");
+      const names = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort().reverse();
+      for (const name of names) await db.pg.exec(readFileSync(path.join(dir, name, "down.sql"), "utf8"));
       const left = await db.pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`);
       expect(left.rows[0].n).toBe(0);
     } finally {

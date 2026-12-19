@@ -165,11 +165,24 @@ model ReviewVerification {
   consumedAt     DateTime? @map("consumed_at")
   /// Set when a newer code replaces this one (spec 3.5: a new OTP invalidates the previous one).
   supersededAt   DateTime? @map("superseded_at")
+  /// AES-256-GCM ciphertext of the email the customer typed; needed to send the code and the
+  /// confirmation and to copy into review_customers. Erased when the verification ends (decision 0006).
+  emailEncrypted String?   @map("email_encrypted")
   createdAt      DateTime  @default(now()) @map("created_at")
 
   @@index([orderReference, emailHash])
   @@index([expiresAt])
   @@map("review_verifications")
+}
+
+/// Fixed-window request counters for the public (storefront) endpoints. Keys are hashes, never raw input.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @map("window_start")
+  count       Int      @default(0)
+
+  @@index([windowStart])
+  @@map("rate_limits")
 }
 
 enum ActorType {

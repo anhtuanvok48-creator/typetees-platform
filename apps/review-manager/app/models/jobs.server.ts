@@ -5,7 +5,7 @@
 import type { Prisma } from "@prisma/client";
 import db from "../db.server";
 
-export type JobType = "sync_order" | "sync_product" | "process_webhook" | "rebuild_rating_summary" | "backfill_products";
+export type JobType = "sync_order" | "sync_product" | "process_webhook" | "rebuild_rating_summary" | "backfill_products" | "send_email";
 
 export const LOCK_TIMEOUT_MS = 10 * 60 * 1000;
 const BASE_BACKOFF_MS = 15_000;

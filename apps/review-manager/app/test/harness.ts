@@ -25,7 +25,7 @@ vi.mock("../services/admin-client.server", () => ({
   adminGraphqlFor: vi.fn(async () => h.graphql),
 }));
 
-const TABLES = ["review_audit_logs", "review_customers", "reviews", "review_verifications", "rating_summaries", "order_items", "orders", "products", "app_settings", "webhook_events", "jobs", "Session"];
+const TABLES = ["rate_limits", "review_audit_logs", "review_customers", "reviews", "review_verifications", "rating_summaries", "order_items", "orders", "products", "app_settings", "webhook_events", "jobs", "Session"];
 
 export function setupHarness() {
   let cleanup: () => Promise<void>;
