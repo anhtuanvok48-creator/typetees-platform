@@ -1,0 +1,82 @@
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
+import db from "../db.server";
+import { authenticate } from "../shopify.server";
+import { enqueue } from "../models/jobs.server";
+import { checkPermissions, type PermissionReport } from "../services/permissions.server";
+import { ShopifyError, type AdminGraphql } from "../services/shopify-admin.server";
+
+// M1 admin page: what Shopify granted, and what has been synced. The review
+// dashboard (spec 4.1) replaces this as the home page in M4.
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const { admin } = await authenticate.admin(request);
+  let permissions: PermissionReport | null = null;
+  let permissionError: string | null = null;
+  try {
+    permissions = await checkPermissions(admin.graphql as unknown as AdminGraphql);
+  } catch (err) {
+    permissionError = err instanceof ShopifyError ? `${err.kind}: ${err.message}` : "Could not reach Shopify.";
+  }
+  const [products, orders, orderItems, webhooks, failedWebhooks, deadJobs] = await Promise.all([
+    db.product.count(),
+    db.order.count(),
+    db.orderItem.count(),
+    db.webhookEvent.count(),
+    db.webhookEvent.count({ where: { status: "FAILED" } }),
+    db.job.count({ where: { status: "dead" } }),
+  ]);
+  return { permissions, permissionError, counts: { products, orders, orderItems, webhooks, failedWebhooks, deadJobs } };
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const form = await request.formData();
+  if (form.get("intent") === "backfill_products") {
+    await enqueue("backfill_products", session.shop, {}, { dedupeKey: "backfill_products" });
+    return { queued: true };
+  }
+  return { queued: false };
+};
+
+export default function SetupPage() {
+  const { permissions, permissionError, counts } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<typeof action>();
+  return (
+    <s-page heading="Typetees Review Manager">
+      <s-section heading="Shopify permissions">
+        {permissionError && <s-banner tone="critical">{permissionError}</s-banner>}
+        {permissions && (
+          <s-stack gap="base">
+            <s-paragraph>Granted: {permissions.granted.join(", ") || "none"}</s-paragraph>
+            {permissions.missingRequired.length > 0 ? (
+              <s-banner tone="critical">Missing required scopes: {permissions.missingRequired.join(", ")}</s-banner>
+            ) : (
+              <s-banner tone="success">All required scopes are granted.</s-banner>
+            )}
+            {permissions.missingOptional.length > 0 && (
+              <s-paragraph>Not granted (optional, owner decision): {permissions.missingOptional.join(", ")}</s-paragraph>
+            )}
+            <s-paragraph>
+              Protected customer data: <strong>{permissions.protectedData}</strong>
+              {permissions.protectedDataDetail ? ` (${permissions.protectedDataDetail})` : ""}
+            </s-paragraph>
+          </s-stack>
+        )}
+      </s-section>
+      <s-section heading="Sync">
+        <s-paragraph>
+          Products: {counts.products} · Orders: {counts.orders} · Order line items: {counts.orderItems} · Webhook deliveries: {counts.webhooks} (failed:{" "}
+          {counts.failedWebhooks}) · Dead jobs: {counts.deadJobs}
+        </s-paragraph>
+        <fetcher.Form method="post">
+          <input type="hidden" name="intent" value="backfill_products" />
+          <s-button type="submit" loading={fetcher.state !== "idle" || undefined}>
+            Import all products from Shopify
+          </s-button>
+        </fetcher.Form>
+        {fetcher.data?.queued && <s-paragraph>Import queued.</s-paragraph>}
+      </s-section>
+    </s-page>
+  );
+}

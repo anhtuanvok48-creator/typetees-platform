@@ -1,0 +1,272 @@
+// Typetees Review Manager database (TTRM-SPEC-001 section 7).
+// Own PostgreSQL database: nothing here is shared with the Customizer app.
+//
+// Shopify identifiers are always stored as Admin GraphQL GIDs
+// (gid://shopify/Order/123, gid://shopify/Product/456, gid://shopify/LineItem/789).
+// The order name ("#1001") is kept only for display and customer lookup input.
+// See docs/decisions/0001-shopify-identifiers.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Shopify app sessions (managed by @shopify/shopify-app-session-storage-prisma).
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+enum ProductStatus {
+  ACTIVE
+  ARCHIVED
+  DRAFT
+  UNLISTED
+  DELETED
+}
+
+model Product {
+  id               String        @id @default(cuid())
+  shopifyProductId String        @unique @map("shopify_product_id")
+  title            String
+  handle           String
+  imageUrl         String?       @map("image_url")
+  productStatus    ProductStatus @map("product_status")
+  lastSyncedAt     DateTime      @map("last_synced_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  @@map("products")
+}
+
+model Order {
+  id               String      @id @default(cuid())
+  shopifyOrderId   String      @unique @map("shopify_order_id")
+  shopifyOrderName String      @map("shopify_order_name")
+  /// HMAC-SHA256 of the normalized order email (keyed with EMAIL_HASH_SECRET). The address itself is not stored here.
+  emailHash        String?     @map("email_hash")
+  financialStatus  String      @map("financial_status")
+  cancelledAt      DateTime?   @map("cancelled_at")
+  /// Shopify's own order creation time.
+  processedAt      DateTime?   @map("processed_at")
+  lastSyncedAt     DateTime    @map("last_synced_at")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+  items            OrderItem[]
+
+  @@index([shopifyOrderName])
+  @@map("orders")
+}
+
+enum EligibilityStatus {
+  ELIGIBLE
+  NOT_PAID
+  CANCELLED
+  NOT_FULFILLED
+  FULLY_REFUNDED
+  NO_PRODUCT
+}
+
+model OrderItem {
+  id                     String            @id @default(cuid())
+  shopifyOrderLineItemId String            @unique @map("shopify_order_line_item_id")
+  shopifyOrderId         String            @map("shopify_order_id")
+  /// Null when the product was deleted in Shopify (line item keeps no product).
+  shopifyProductId       String?           @map("shopify_product_id")
+  productTitle           String            @map("product_title")
+  quantity               Int
+  fulfilledQuantity      Int               @map("fulfilled_quantity")
+  refundedQuantity       Int               @map("refunded_quantity")
+  eligibilityStatus      EligibilityStatus @map("eligibility_status")
+  updatedAt              DateTime          @updatedAt @map("updated_at")
+  order                  Order             @relation(fields: [shopifyOrderId], references: [shopifyOrderId], onDelete: Cascade)
+
+  @@index([shopifyOrderId])
+  @@index([shopifyProductId])
+  @@map("order_items")
+}
+
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+  HIDDEN
+}
+
+model Review {
+  id                     String           @id @default(cuid())
+  shopifyProductId       String           @map("shopify_product_id")
+  shopifyOrderId         String           @map("shopify_order_id")
+  shopifyOrderLineItemId String           @map("shopify_order_line_item_id")
+  customerNameDisplay    String           @map("customer_name_display")
+  rating                 Int
+  content                String
+  status                 ReviewStatus     @default(PENDING)
+  verifiedPurchase       Boolean          @default(true) @map("verified_purchase")
+  createdAt              DateTime         @default(now()) @map("created_at")
+  updatedAt              DateTime         @updatedAt @map("updated_at")
+  publishedAt            DateTime?        @map("published_at")
+  moderatedBy            String?          @map("moderated_by")
+  moderatedAt            DateTime?        @map("moderated_at")
+  customer               ReviewCustomer?
+  auditLogs              ReviewAuditLog[]
+
+  /// One review per order + product (spec 2.2). Enforced by the database.
+  @@unique([shopifyOrderId, shopifyProductId])
+  @@index([shopifyProductId, status, publishedAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("reviews")
+}
+
+/// Private customer data for a review, kept apart from the review itself (spec 9.2).
+model ReviewCustomer {
+  reviewId       String    @id @map("review_id")
+  /// AES-256-GCM ciphertext of the verified email (key: DATA_ENCRYPTION_KEY). Null after a redact request.
+  emailEncrypted String?   @map("email_encrypted")
+  emailHash      String?   @map("email_hash")
+  redactedAt     DateTime? @map("redacted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  review         Review    @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+
+  @@index([emailHash])
+  @@map("review_customers")
+}
+
+model ReviewVerification {
+  id             String    @id @default(cuid())
+  emailHash      String    @map("email_hash")
+  /// Shopify order GID.
+  orderReference String    @map("order_reference")
+  otpHash        String    @map("otp_hash")
+  expiresAt      DateTime  @map("expires_at")
+  attempts       Int       @default(0)
+  resendCount    Int       @default(0) @map("resend_count")
+  verifiedAt     DateTime? @map("verified_at")
+  consumedAt     DateTime? @map("consumed_at")
+  /// Set when a newer code replaces this one (spec 3.5: a new OTP invalidates the previous one).
+  supersededAt   DateTime? @map("superseded_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@index([orderReference, emailHash])
+  @@index([expiresAt])
+  @@map("review_verifications")
+}
+
+enum ActorType {
+  CUSTOMER
+  ADMIN
+  SYSTEM
+}
+
+/// Append-only (a database trigger refuses UPDATE and DELETE).
+model ReviewAuditLog {
+  id        String        @id @default(cuid())
+  reviewId  String        @map("review_id")
+  actorType ActorType     @map("actor_type")
+  actorId   String?       @map("actor_id")
+  action    String
+  oldStatus ReviewStatus? @map("old_status")
+  newStatus ReviewStatus? @map("new_status")
+  reason    String?
+  createdAt DateTime      @default(now()) @map("created_at")
+  review    Review        @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+
+  @@index([reviewId, createdAt])
+  @@map("review_audit_logs")
+}
+
+model RatingSummary {
+  shopifyProductId     String   @id @map("shopify_product_id")
+  publishedReviewCount Int      @default(0) @map("published_review_count")
+  ratingSum            Int      @default(0) @map("rating_sum")
+  averageRating        Decimal  @default(0) @map("average_rating") @db.Decimal(3, 2)
+  oneStarCount         Int      @default(0) @map("one_star_count")
+  twoStarCount         Int      @default(0) @map("two_star_count")
+  threeStarCount       Int      @default(0) @map("three_star_count")
+  fourStarCount        Int      @default(0) @map("four_star_count")
+  fiveStarCount        Int      @default(0) @map("five_star_count")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("rating_summaries")
+}
+
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+  IGNORED
+}
+
+/// Every Shopify webhook delivery, de-duplicated by Shopify's webhook id. Never deleted by the app.
+model WebhookEvent {
+  id          String        @id @default(cuid())
+  webhookId   String        @unique @map("webhook_id")
+  shop        String
+  topic       String
+  /// GID of the order/product/customer the event is about, when there is one.
+  subjectId   String?       @map("subject_id")
+  status      WebhookStatus @default(RECEIVED)
+  attempts    Int           @default(0)
+  lastError   String?       @map("last_error")
+  receivedAt  DateTime      @default(now()) @map("received_at")
+  processedAt DateTime?     @map("processed_at")
+
+  @@index([status, receivedAt])
+  @@map("webhook_events")
+}
+
+enum JobStatus {
+  queued
+  running
+  done
+  failed
+  dead
+}
+
+/// Durable background job queue (same design as the Customizer app's Job table).
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  shop        String
+  payload     Json
+  status      JobStatus @default(queued)
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(8) @map("max_attempts")
+  runAt       DateTime  @default(now()) @map("run_at")
+  lockedAt    DateTime? @map("locked_at")
+  lastError   String?   @map("last_error")
+  dedupeKey   String?   @unique @map("dedupe_key")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([status, runAt])
+  @@map("jobs")
+}
