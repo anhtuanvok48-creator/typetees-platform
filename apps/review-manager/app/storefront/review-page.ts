@@ -9,6 +9,7 @@ export function reviewPageLiquid() {
 .ttrm{--ttrm-blue:var(--color-primary,#2457E6);--ttrm-ink:var(--color-foreground,#111318);--ttrm-lime:var(--color-accent,#C8F169);--ttrm-bg:var(--color-background,#FFFFFF);--ttrm-line:var(--color-border,rgba(17,19,24,.16));max-width:640px;margin:0 auto;padding:40px 16px 64px;color:var(--ttrm-ink);font-family:var(--font-body-family,"Be Vietnam Pro",system-ui,sans-serif)}
 .ttrm h1{font-family:var(--font-heading-family,"Be Vietnam Pro",system-ui,sans-serif);font-weight:700;font-size:clamp(28px,5vw,36px);line-height:1.18;letter-spacing:-.02em;margin:0 0 8px}
 .ttrm p{font-size:16px;line-height:1.6;margin:0 0 16px}
+.ttrm h1:focus{outline:none}
 .ttrm .ttrm-step{display:none}.ttrm .ttrm-step.is-active{display:block}
 .ttrm label{display:block;font-weight:600;font-size:15px;margin:16px 0 6px}
 .ttrm input[type=text],.ttrm input[type=email],.ttrm textarea{width:100%;box-sizing:border-box;min-height:48px;padding:12px 14px;font:inherit;font-size:16px;color:var(--ttrm-ink);background:var(--ttrm-bg);border:1.5px solid var(--ttrm-line);border-radius:12px}
